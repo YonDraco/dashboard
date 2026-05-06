@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>IIP111 Analytics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --bg-1: #11141b;
+    --bg-2: #161a23;
+    --bg-3: #1d2230;
+    --bg-hover: #232938;
+    --line: #232938;
+    --line-soft: #1a1e29;
+    --text: #e6e9ef;
+    --text-soft: #9aa3b2;
+    --text-mute: #5c6473;
+    --accent: #4f8cff;
+    --accent-2: #7c5cff;
+    --good: #2ecf8a;
+    --warn: #ffb648;
+    --bad: #ff5b6b;
+    --teal: #2dd4bf;
+    --pink: #ec4899;
+    --yellow: #eab308;
+    --orange: #fb923c;
+    --indigo: #818cf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* TOP BAR */
+  .topbar { background: var(--bg-1); border-bottom: 1px solid var(--line); padding: 0 24px; display: flex; align-items: center; height: 56px; gap: 24px; position: sticky; top: 0; z-index: 100; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
+  .brand .logo { width: 26px; height: 26px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-radius: 6px; display: grid; place-items: center; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 11px; color: white; }
+  .brand .sub { color: var(--text-mute); font-weight: 400; font-size: 12px; }
+  .nav { display: flex; gap: 4px; margin-left: 12px; }
+  .nav button { background: transparent; border: none; color: var(--text-soft); font-family: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; border-radius: 6px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 8px; }
+  .nav button:hover { background: var(--bg-2); color: var(--text); }
+  .nav button.active { background: var(--bg-3); color: var(--text); }
+  .nav button .num { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-mute); background: var(--bg); padding: 1px 5px; border-radius: 3px; }
+  .nav button.active .num { color: var(--accent); }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 14px; color: var(--text-mute); font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
+  .topbar-right .live { display: flex; align-items: center; gap: 6px; color: var(--text-soft); }
+  .topbar-right .live::before { content: ''; width: 7px; height: 7px; background: var(--good); border-radius: 50%; box-shadow: 0 0 0 3px rgba(46, 207, 138, 0.2); }
+
+  /* FILTER BAR */
+  .filterbar { background: var(--bg-1); border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .fg { display: flex; align-items: center; gap: 8px; }
+  .fg-label { font-size: 11px; font-weight: 500; color: var(--text-mute); text-transform: uppercase; letter-spacing: 0.05em; font-family: 'IBM Plex Mono', monospace; }
+  input[type=date] { background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 6px 10px; border-radius: 6px; font-family: inherit; font-size: 12px; color-scheme: dark; }
+  input[type=date]:hover { border-color: var(--bg-hover); }
+  input[type=date]:focus { outline: none; border-color: var(--accent); }
+  .chips { display: flex; gap: 4px; }
+  .chip { background: var(--bg); border: 1px solid var(--line); color: var(--text-soft); font-family: inherit; font-size: 11px; font-weight: 500; padding: 5px 10px; border-radius: 5px; cursor: pointer; transition: all 0.15s; }
+  .chip:hover { background: var(--bg-2); color: var(--text); }
+  .chip.active { background: var(--bg-3); color: var(--text); border-color: var(--bg-hover); }
+  .filter-divider { width: 1px; height: 22px; background: var(--line); }
+  .filter-info { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-mute); }
+  .filter-info span { color: var(--text-soft); }
+  .window-tag { background: rgba(79, 140, 255, 0.12); color: var(--accent); padding: 4px 10px; border-radius: 5px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; }
+
+  /* MAIN */
+  main { flex: 1; padding: 20px 24px 40px; max-width: 1600px; width: 100%; margin: 0 auto; }
+  .page { display: none; animation: fadein 0.25s ease; }
+  .page.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .page-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .page-sub { font-size: 12px; color: var(--text-mute); font-family: 'IBM Plex Mono', monospace; }
+
+  /* KPI */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--bg-1); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; position: relative; overflow: hidden; }
+  .kpi-label { font-size: 11px; color: var(--text-mute); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; font-family: 'IBM Plex Mono', monospace; margin-bottom: 6px; }
+  .kpi-val { font-size: 22px; font-weight: 600; color: var(--text); font-feature-settings: 'tnum'; letter-spacing: -0.02em; line-height: 1.2; }
+  .kpi-val.good { color: var(--good); }
+  .kpi-val.warn { color: var(--warn); }
+  .kpi-val.bad { color: var(--bad); }
+  .kpi-trend { margin-top: 5px; font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--text-mute); }
+
+  /* GRID */
+  .grid { display: grid; gap: 12px; margin-bottom: 12px; }
+  .g-2 { grid-template-columns: 1fr 1fr; }
+  .g-3 { grid-template-columns: 2fr 1fr; }
+  .g-3a { grid-template-columns: 1fr 2fr; }
+
+  /* CARD */
+  .card { background: var(--bg-1); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+  .card-sub { font-size: 11px; color: var(--text-mute); font-family: 'IBM Plex Mono', monospace; }
+  .card-actions { display: flex; gap: 6px; }
+  .card-actions button { background: transparent; border: 1px solid var(--line); color: var(--text-soft); font-family: inherit; font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+  .card-actions button:hover { background: var(--bg-2); color: var(--text); }
+  .card-actions button.active { background: var(--bg-3); color: var(--text); border-color: var(--bg-hover); }
+
+  /* CHART BOX */
+  .chart-box { position: relative; height: 240px; }
+  .chart-box.tall { height: 320px; }
+  .chart-box.short { height: 180px; }
+
+  /* TABLE */
+  .tbl-wrap { overflow-x: auto; max-height: 460px; }
+  table.dt { width: 100%; border-collapse: collapse; font-size: 12px; font-family: 'IBM Plex Sans', sans-serif; }
+  table.dt thead { position: sticky; top: 0; background: var(--bg-1); z-index: 1; }
+  table.dt th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 500; font-size: 11px; color: var(--text-mute); text-transform: uppercase; letter-spacing: 0.04em; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
+  table.dt th.num, table.dt td.num { text-align: right; font-feature-settings: 'tnum'; font-family: 'IBM Plex Mono', monospace; }
+  table.dt td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); color: var(--text); white-space: nowrap; }
+  table.dt tr:hover td { background: var(--bg-2); }
+  table.dt td.muted { color: var(--text-mute); }
+  table.dt td.good { color: var(--good); }
+  table.dt td.warn { color: var(--warn); }
+  table.dt td.bad { color: var(--bad); }
+  table.dt .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .mini-bar { display: inline-block; width: 60px; height: 5px; background: var(--line); border-radius: 2px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+  .mini-bar > div { height: 100%; background: var(--accent); border-radius: 2px; }
+
+  /* HEATMAP */
+  .heat { display: grid; grid-template-columns: 180px repeat(7, 1fr); gap: 1px; background: var(--line); padding: 1px; border-radius: 6px; overflow: hidden; }
+  .heat-h { background: var(--bg-1); padding: 6px 4px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-mute); font-weight: 500; text-transform: uppercase; }
+  .heat-h.first { text-align: left; padding-left: 10px; }
+  .heat-l { background: var(--bg-1); padding: 8px 10px; font-size: 12px; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+  .heat-c { padding: 8px 4px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; transition: transform 0.15s; cursor: default; }
+  .heat-c:hover { transform: scale(1.05); position: relative; z-index: 5; outline: 1px solid var(--text-soft); }
+
+  /* HISTOGRAM */
+  .hist { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; align-items: end; height: 200px; margin-bottom: 8px; }
+  .hist-bar-wrap { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 4px; cursor: default; position: relative; }
+  .hist-bar-wrap:hover .hist-val { opacity: 1; }
+  .hist-val { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-soft); opacity: 0; transition: opacity 0.15s; position: absolute; top: -2px; }
+  .hist-bar { width: 100%; background: linear-gradient(180deg, var(--accent), var(--accent-2)); border-radius: 3px 3px 0 0; transition: height 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); min-height: 2px; }
+  .hist-bar.power { background: linear-gradient(180deg, var(--good), #1ea66c); }
+  .hist-labels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .hist-label { text-align: center; font-size: 10px; color: var(--text-mute); font-family: 'IBM Plex Mono', monospace; font-weight: 500; }
+  .hist-count { text-align: center; font-size: 13px; font-weight: 600; color: var(--text); font-feature-settings: 'tnum'; margin-top: 2px; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-soft); font-family: 'IBM Plex Mono', monospace; }
+  .legend-item .dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* Note pill */
+  .note-pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 182, 72, 0.08); border: 1px solid rgba(255, 182, 72, 0.2); color: var(--warn); font-size: 11px; font-family: 'IBM Plex Mono', monospace; padding: 4px 8px; border-radius: 4px; }
+
+  @media (max-width: 1100px) {
+    .g-2, .g-3, .g-3a { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .nav { overflow-x: auto; }
+    .filterbar { padding: 10px 16px; }
+    main { padding: 14px 16px 30px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">111</div>
+    <div>IIP111<span class="sub"> · Generation Analytics</span></div>
+  </div>
+  <nav class="nav" id="nav">
+    <button data-page="overview" class="active">Overview <span class="num">01</span></button>
+    <button data-page="quality">Quality <span class="num">02</span></button>
+    <button data-page="actions">Result Actions <span class="num">03</span></button>
+    <button data-page="usage">Gen / User <span class="num">04</span></button>
+    <button data-page="styles">Styles <span class="num">05</span></button>
+  </nav>
+  <div class="topbar-right">
+    <div class="live">live · refreshed 06 May 2026</div>
+  </div>
+</header>
+
+<div class="filterbar">
+  <div class="fg">
+    <div class="fg-label">Window</div>
+    <span class="window-tag">CUTOFF · export_date</span>
+  </div>
+  <div class="filter-divider"></div>
+  <div class="fg">
+    <div class="fg-label">Range</div>
+    <div class="chips" id="presetChips">
+      <button class="chip" data-days="7">7d</button>
+      <button class="chip active" data-days="30">30d</button>
+      <button class="chip" data-days="60">60d</button>
+      <button class="chip" data-days="90">90d</button>
+    </div>
+  </div>
+  <div class="fg">
+    <input type="date" id="dateFrom" />
+    <span style="color:var(--text-mute);font-size:11px">→</span>
+    <input type="date" id="dateTo" />
+  </div>
+  <div class="filter-info"><span id="rangeInfo">—</span></div>
+</div>
+
+<main>
+
+  <!-- PAGE 1 — OVERVIEW -->
+  <div class="page active" data-page="overview">
+    <div class="page-head">
+      <div class="page-title">Overview</div>
+      <div class="page-sub" id="ovSub">summary across all metrics</div>
+    </div>
+    <div class="kpi-row" id="ovKpis"></div>
+    <div class="grid g-2">
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">Daily attempts (success / fail / nsfw)</div><div class="card-sub">stacked bar · daily</div></div>
+          <div class="legend">
+            <div class="legend-item"><span class="dot" style="background:var(--good)"></span>Success</div>
+            <div class="legend-item"><span class="dot" style="background:var(--warn)"></span>Fail</div>
+            <div class="legend-item"><span class="dot" style="background:var(--bad)"></span>NSFW</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="ovStacked"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Quality rate</div><div class="card-sub">% of total attempts</div></div></div>
+        <div class="chart-box"><canvas id="ovRate"></canvas></div>
+      </div>
+    </div>
+    <div class="grid g-3a" style="margin-top:12px">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Result action mix</div><div class="card-sub">selected window</div></div>
+        <div class="chart-box short" style="height:220px"><canvas id="ovDonut"></canvas></div>
+        <div class="legend" style="margin-top:10px;justify-content:center" id="ovDonutLegend"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Daily users vs total gen attempts</div><div class="card-sub">dual axis · combo</div></div></div>
+        <div class="chart-box"><canvas id="ovUsers"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 2 — QUALITY -->
+  <div class="page" data-page="quality">
+    <div class="page-head">
+      <div class="page-title">Generation Quality</div>
+      <div class="page-sub">success / fail / nsfw — operational metric</div>
+    </div>
+    <div class="kpi-row" id="qKpis"></div>
+    <div class="grid g-2">
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">Daily volume — stacked bar</div><div class="card-sub">absolute counts</div></div>
+          <div class="card-actions">
+            <button class="active" id="qStackAbs">#</button>
+            <button id="qStackPct">%</button>
+          </div>
+        </div>
+        <div class="chart-box tall"><canvas id="qStacked"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Rate trend lines</div><div class="card-sub">% over time</div></div></div>
+        <div class="chart-box tall"><canvas id="qLines"></canvas></div>
+      </div>
+    </div>
+    <div class="grid g-3" style="margin-top:12px">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Daily breakdown</div>
+          <span class="note-pill" id="qAnomalyCount">— anomalies</span>
+        </div>
+        <div class="tbl-wrap">
+          <table class="dt" id="qTable">
+            <thead><tr>
+              <th>Date</th><th class="num">Success</th><th class="num">Fail</th><th class="num">NSFW</th><th class="num">Total</th><th class="num">Success %</th><th class="num">Fail %</th><th class="num">NSFW %</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Failure type pie</div><div class="card-sub">fail vs nsfw</div></div>
+        <div class="chart-box short" style="height:200px"><canvas id="qPie"></canvas></div>
+        <div id="qPieLegend" class="legend" style="justify-content:center;margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 3 — ACTIONS -->
+  <div class="page" data-page="actions">
+    <div class="page-head">
+      <div class="page-title">Result Actions</div>
+      <div class="page-sub">user reaction after each gen — by style</div>
+    </div>
+    <div class="kpi-row" id="aKpis"></div>
+    <div class="grid g-2">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Action distribution — donut</div><div class="card-sub">% share of all actions</div></div>
+        <div class="chart-box tall" style="height:280px"><canvas id="aDonut"></canvas></div>
+        <div id="aDonutLegend" class="legend" style="justify-content:center;margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Daily action volume — stacked area</div><div class="card-sub">all 7 actions over time</div></div></div>
+        <div class="chart-box tall"><canvas id="aArea"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-head">
+        <div class="card-title">Style × Action heatmap</div>
+        <div class="card-sub">% within style row · top 15 styles · 90d</div>
+        <div class="card-actions">
+          <button class="active" id="aHeatPct">%</button>
+          <button id="aHeatAbs">#</button>
+        </div>
+      </div>
+      <div class="heat" id="aHeat"></div>
+    </div>
+    <div class="grid g-2" style="margin-top:12px">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Action totals</div><div class="card-sub">absolute count + share</div></div>
+        <div class="tbl-wrap">
+          <table class="dt" id="aTable">
+            <thead><tr><th>Action</th><th class="num">Count</th><th class="num">Share</th><th class="num">vs gens</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Positive vs negative signal</div><div class="card-sub">save+love+share vs not_really</div></div></div>
+        <div class="chart-box"><canvas id="aSignal"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 4 — GEN / USER -->
+  <div class="page" data-page="usage">
+    <div class="page-head">
+      <div class="page-title">Gens per User</div>
+      <div class="page-sub">distribution of gen counts per user · daily</div>
+    </div>
+    <div class="kpi-row" id="uKpis"></div>
+    <div class="grid g-2">
+      <div class="card">
+        <div class="card-head"><div class="card-title">Distribution — gens per user</div><div class="card-sub">aggregated user-day records in window</div></div>
+        <div class="hist" id="uHist"></div>
+        <div class="hist-labels" id="uHistCounts"></div>
+        <div class="hist-labels" id="uHistLabels"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Daily gen-users vs gen volume</div><div class="card-sub">combo · users left, gens right</div></div></div>
+        <div class="chart-box tall"><canvas id="uCombo"></canvas></div>
+      </div>
+    </div>
+    <div class="grid g-2" style="margin-top:12px">
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Avg gens / user — daily</div><div class="card-sub">trend line</div></div></div>
+        <div class="chart-box"><canvas id="uAvg"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Power user share</div><div class="card-sub">% gens by users with 6+ gens/day</div></div></div>
+        <div class="chart-box"><canvas id="uPower"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">Daily breakdown — gen-user buckets</div><div class="card-sub">recent-first</div></div>
+      <div class="tbl-wrap">
+        <table class="dt" id="uTable">
+          <thead><tr>
+            <th>Date</th><th class="num">Gen-users</th><th class="num">Gens</th><th class="num">Avg/user</th>
+            <th class="num">1</th><th class="num">2</th><th class="num">3-5</th><th class="num">6-10</th><th class="num">11-20</th><th class="num">20+</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 5 — STYLES -->
+  <div class="page" data-page="styles">
+    <div class="page-head">
+      <div class="page-title">Style Performance</div>
+      <div class="page-sub">popularity · depth · share per style</div>
+    </div>
+    <div class="kpi-row" id="sKpis"></div>
+    <div class="grid g-2">
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Top 15 styles — gens (horizontal bar)</div><div class="card-sub">share of total gen volume</div></div></div>
+        <div class="chart-box tall"><canvas id="sBar"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Style mix — pie</div><div class="card-sub">top 12 + Others</div></div>
+        <div class="chart-box tall" style="height:280px"><canvas id="sPie"></canvas></div>
+        <div id="sPieLegend" class="legend" style="justify-content:center;margin-top:8px;font-size:10px"></div>
+      </div>
+    </div>
+    <div class="grid g-2" style="margin-top:12px">
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Depth × Breadth bubble</div><div class="card-sub">x = users (log), y = gen/user, size = total gens</div></div></div>
+        <div class="chart-box tall"><canvas id="sScatter"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Top 5 styles — daily volume trend</div><div class="card-sub">multi-line</div></div></div>
+        <div class="chart-box tall"><canvas id="sTrend"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">All styles ranked</div><div class="card-sub">in selected window</div></div>
+      <div class="tbl-wrap">
+        <table class="dt" id="sTable">
+          <thead><tr><th>#</th><th>Style</th><th class="num">Gens</th><th class="num">Users</th><th class="num">Gens/User</th><th class="num">Share %</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ======================= EMBEDDED DATA ======================= */
+const D = {
+  minDate: "2026-02-05",
+  maxDate: "2026-05-06",
+  daily: [
+    {d:"2026-02-05",s:268,f:100,n:32,p:490,a:268,u:179},
+    {d:"2026-02-06",s:244,f:50,n:6,p:564,a:200,u:272},
+    {d:"2026-02-07",s:112,f:14,n:0,p:300,a:138,u:81},
+    {d:"2026-02-08",s:115,f:18,n:9,p:323,a:126,u:115},
+    {d:"2026-02-09",s:169,f:52,n:3,p:296,a:141,u:127},
+    {d:"2026-02-10",s:122,f:29,n:14,p:263,a:110,u:121},
+    {d:"2026-02-11",s:187,f:136,n:50,p:486,a:148,u:175},
+    {d:"2026-02-12",s:143,f:45,n:2,p:268,a:130,u:101},
+    {d:"2026-02-13",s:326,f:24,n:3,p:470,a:320,u:107},
+    {d:"2026-02-14",s:100,f:30,n:8,p:231,a:92,u:89},
+    {d:"2026-02-15",s:93,f:16,n:5,p:258,a:90,u:108},
+    {d:"2026-02-16",s:221,f:54,n:13,p:646,a:229,u:205},
+    {d:"2026-02-17",s:289,f:56,n:17,p:705,a:331,u:202},
+    {d:"2026-02-18",s:253,f:70,n:10,p:614,a:280,u:181},
+    {d:"2026-02-19",s:196,f:52,n:8,p:402,a:225,u:129},
+    {d:"2026-02-20",s:270,f:32,n:1,p:498,a:318,u:159},
+    {d:"2026-02-21",s:188,f:32,n:3,p:448,a:235,u:160},
+    {d:"2026-02-22",s:227,f:55,n:12,p:587,a:297,u:202},
+    {d:"2026-02-23",s:136,f:32,n:4,p:293,a:167,u:179},
+    {d:"2026-02-24",s:194,f:42,n:1,p:233,a:204,u:219},
+    {d:"2026-02-25",s:364,f:20,n:0,p:396,a:626,u:237},
+    {d:"2026-02-26",s:203,f:90,n:2,p:239,a:398,u:183},
+    {d:"2026-02-27",s:216,f:25,n:2,p:236,a:254,u:242},
+    {d:"2026-02-28",s:183,f:25,n:1,p:206,a:196,u:177},
+    {d:"2026-03-01",s:150,f:36,n:9,p:177,a:127,u:248},
+    {d:"2026-03-02",s:173,f:19,n:4,p:189,a:208,u:205},
+    {d:"2026-03-03",s:108,f:19,n:2,p:113,a:210,u:151},
+    {d:"2026-03-04",s:204,f:17,n:3,p:221,a:281,u:190},
+    {d:"2026-03-05",s:124,f:19,n:6,p:159,a:158,u:188},
+    {d:"2026-03-06",s:163,f:27,n:4,p:227,a:185,u:220},
+    {d:"2026-03-07",s:227,f:16,n:4,p:344,a:242,u:248},
+    {d:"2026-03-08",s:194,f:39,n:8,p:288,a:216,u:224},
+    {d:"2026-03-09",s:443,f:56,n:9,p:569,a:387,u:218},
+    {d:"2026-03-10",s:386,f:41,n:9,p:530,a:373,u:235},
+    {d:"2026-03-11",s:519,f:65,n:4,p:731,a:413,u:266},
+    {d:"2026-03-12",s:685,f:120,n:6,p:979,a:622,u:329},
+    {d:"2026-03-13",s:515,f:99,n:9,p:780,a:494,u:362},
+    {d:"2026-03-14",s:390,f:43,n:6,p:574,a:355,u:329},
+    {d:"2026-03-15",s:755,f:77,n:22,p:1044,a:757,u:380},
+    {d:"2026-03-16",s:616,f:39,n:20,p:877,a:627,u:749},
+    {d:"2026-03-17",s:486,f:39,n:21,p:692,a:480,u:1133},
+    {d:"2026-03-18",s:459,f:37,n:13,p:662,a:367,u:1019},
+    {d:"2026-03-19",s:415,f:56,n:3,p:643,a:438,u:511},
+    {d:"2026-03-20",s:460,f:17,n:4,p:573,a:414,u:326},
+    {d:"2026-03-21",s:421,f:9,n:10,p:495,a:473,u:254},
+    {d:"2026-03-22",s:266,f:6,n:11,p:329,a:290,u:220},
+    {d:"2026-03-23",s:523,f:20,n:21,p:617,a:488,u:219},
+    {d:"2026-03-24",s:546,f:30,n:1,p:710,a:485,u:303},
+    {d:"2026-03-25",s:441,f:21,n:2,p:473,a:459,u:349},
+    {d:"2026-03-26",s:776,f:23,n:14,p:286,a:763,u:386},
+    {d:"2026-03-27",s:464,f:4,n:5,p:205,a:463,u:424},
+    {d:"2026-03-28",s:458,f:25,n:10,p:227,a:459,u:398},
+    {d:"2026-03-29",s:352,f:33,n:5,p:179,a:348,u:365},
+    {d:"2026-03-30",s:892,f:22,n:23,p:198,a:903,u:399},
+    {d:"2026-03-31",s:717,f:63,n:39,p:382,a:684,u:575},
+    {d:"2026-04-01",s:1096,f:73,n:44,p:379,a:1116,u:561},
+    {d:"2026-04-02",s:776,f:40,n:17,p:275,a:817,u:513},
+    {d:"2026-04-03",s:910,f:75,n:39,p:359,a:1008,u:536},
+    {d:"2026-04-04",s:773,f:27,n:12,p:265,a:807,u:498},
+    {d:"2026-04-05",s:804,f:73,n:42,p:345,a:885,u:557},
+    {d:"2026-04-06",s:1003,f:30,n:8,p:513,a:1104,u:654},
+    {d:"2026-04-07",s:990,f:38,n:20,p:499,a:1055,u:632},
+    {d:"2026-04-08",s:909,f:307,n:46,p:637,a:789,u:711},
+    {d:"2026-04-09",s:730,f:40,n:10,p:282,a:786,u:552},
+    {d:"2026-04-10",s:1005,f:24,n:13,p:267,a:998,u:601},
+    {d:"2026-04-11",s:834,f:23,n:8,p:213,a:807,u:541},
+    {d:"2026-04-12",s:586,f:25,n:14,p:258,a:613,u:729},
+    {d:"2026-04-13",s:572,f:80,n:110,p:218,a:533,u:446},
+    {d:"2026-04-14",s:1006,f:158,n:361,p:277,a:965,u:484},
+    {d:"2026-04-15",s:471,f:40,n:5,p:218,a:493,u:1363},
+    {d:"2026-04-16",s:523,f:22,n:0,p:166,a:422,u:490},
+    {d:"2026-04-17",s:524,f:72,n:6,p:159,a:456,u:340},
+    {d:"2026-04-18",s:428,f:18,n:2,p:165,a:450,u:380},
+    {d:"2026-04-19",s:433,f:22,n:4,p:179,a:449,u:365},
+    {d:"2026-04-20",s:637,f:38,n:9,p:193,a:968,u:379},
+    {d:"2026-04-21",s:410,f:40,n:3,p:182,a:517,u:344},
+    {d:"2026-04-22",s:517,f:69,n:7,p:200,a:737,u:298},
+    {d:"2026-04-23",s:469,f:35,n:2,p:225,a:556,u:400},
+    {d:"2026-04-24",s:525,f:47,n:2,p:174,a:445,u:319},
+    {d:"2026-04-25",s:294,f:18,n:5,p:115,a:417,u:270},
+    {d:"2026-04-26",s:401,f:10,n:5,p:150,a:404,u:308},
+    {d:"2026-04-27",s:394,f:24,n:2,p:122,a:382,u:294},
+    {d:"2026-04-28",s:465,f:34,n:2,p:40,a:293,u:258},
+    {d:"2026-04-29",s:331,f:31,n:2,p:42,a:336,u:248},
+    {d:"2026-04-30",s:371,f:29,n:5,p:31,a:247,u:229},
+    {d:"2026-05-01",s:354,f:32,n:0,p:30,a:294,u:232},
+    {d:"2026-05-02",s:399,f:48,n:35,p:26,a:289,u:239},
+    {d:"2026-05-03",s:361,f:17,n:5,p:21,a:323,u:250},
+    {d:"2026-05-04",s:259,f:5,n:12,p:75,a:223,u:207},
+    {d:"2026-05-05",s:367,f:51,n:5,p:197,a:274,u:236},
+    {d:"2026-05-06",s:105,f:6,n:1,p:22,a:121,u:98}
+  ],
+  dailyActions: [
+    {d:"2026-02-05",save:134,print:12,share:24,coloring:0,recreate:44,love_it:32,not_really:22},
+    {d:"2026-02-06",save:106,print:12,share:9,coloring:6,recreate:60,love_it:5,not_really:2},
+    {d:"2026-02-07",save:77,print:22,share:11,coloring:0,recreate:28,love_it:0,not_really:0},
+    {d:"2026-02-08",save:65,print:26,share:8,coloring:0,recreate:27,love_it:0,not_really:0},
+    {d:"2026-02-09",save:56,print:10,share:9,coloring:12,recreate:36,love_it:7,not_really:11},
+    {d:"2026-02-10",save:55,print:7,share:11,coloring:11,recreate:26,love_it:0,not_really:0},
+    {d:"2026-02-11",save:72,print:10,share:12,coloring:0,recreate:54,love_it:0,not_really:0},
+    {d:"2026-02-12",save:67,print:6,share:5,coloring:0,recreate:52,love_it:0,not_really:0},
+    {d:"2026-02-13",save:130,print:3,share:14,coloring:0,recreate:173,love_it:0,not_really:0},
+    {d:"2026-02-14",save:44,print:6,share:12,coloring:0,recreate:30,love_it:0,not_really:0},
+    {d:"2026-02-15",save:50,print:6,share:16,coloring:0,recreate:18,love_it:0,not_really:0},
+    {d:"2026-02-16",save:100,print:13,share:65,coloring:0,recreate:51,love_it:0,not_really:0},
+    {d:"2026-02-17",save:192,print:28,share:52,coloring:0,recreate:59,love_it:0,not_really:0},
+    {d:"2026-02-18",save:140,print:31,share:41,coloring:0,recreate:68,love_it:0,not_really:0},
+    {d:"2026-02-19",save:91,print:32,share:50,coloring:0,recreate:52,love_it:0,not_really:0},
+    {d:"2026-02-20",save:175,print:42,share:36,coloring:0,recreate:65,love_it:0,not_really:0},
+    {d:"2026-02-21",save:131,print:29,share:22,coloring:0,recreate:53,love_it:0,not_really:0},
+    {d:"2026-02-22",save:155,print:39,share:56,coloring:0,recreate:47,love_it:0,not_really:0},
+    {d:"2026-02-23",save:105,print:14,share:17,coloring:0,recreate:31,love_it:0,not_really:0},
+    {d:"2026-02-24",save:89,print:22,share:24,coloring:38,recreate:27,love_it:3,not_really:1},
+    {d:"2026-02-25",save:207,print:36,share:30,coloring:299,recreate:48,love_it:3,not_really:3},
+    {d:"2026-02-26",save:107,print:10,share:25,coloring:239,recreate:15,love_it:2,not_really:0},
+    {d:"2026-02-27",save:52,print:12,share:11,coloring:133,recreate:28,love_it:8,not_really:10},
+    {d:"2026-02-28",save:111,print:12,share:17,coloring:0,recreate:56,love_it:0,not_really:0},
+    {d:"2026-03-01",save:82,print:17,share:16,coloring:1,recreate:11,love_it:0,not_really:0},
+    {d:"2026-03-02",save:78,print:14,share:12,coloring:81,recreate:23,love_it:0,not_really:0},
+    {d:"2026-03-03",save:34,print:25,share:13,coloring:123,recreate:14,love_it:1,not_really:0},
+    {d:"2026-03-04",save:119,print:42,share:23,coloring:73,recreate:24,love_it:0,not_really:0},
+    {d:"2026-03-05",save:75,print:15,share:33,coloring:22,recreate:10,love_it:2,not_really:1},
+    {d:"2026-03-06",save:88,print:18,share:15,coloring:51,recreate:10,love_it:2,not_really:1},
+    {d:"2026-03-07",save:122,print:57,share:16,coloring:14,recreate:25,love_it:4,not_really:4},
+    {d:"2026-03-08",save:135,print:29,share:9,coloring:18,recreate:14,love_it:6,not_really:5},
+    {d:"2026-03-09",save:285,print:20,share:14,coloring:26,recreate:36,love_it:2,not_really:4},
+    {d:"2026-03-10",save:258,print:33,share:17,coloring:23,recreate:34,love_it:5,not_really:3},
+    {d:"2026-03-11",save:272,print:34,share:7,coloring:16,recreate:75,love_it:4,not_really:5},
+    {d:"2026-03-12",save:372,print:84,share:15,coloring:25,recreate:100,love_it:15,not_really:11},
+    {d:"2026-03-13",save:276,print:38,share:20,coloring:75,recreate:66,love_it:7,not_really:12},
+    {d:"2026-03-14",save:178,print:56,share:22,coloring:26,recreate:40,love_it:26,not_really:7},
+    {d:"2026-03-15",save:476,print:132,share:49,coloring:28,recreate:60,love_it:7,not_really:5},
+    {d:"2026-03-16",save:320,print:72,share:25,coloring:31,recreate:154,love_it:18,not_really:7},
+    {d:"2026-03-17",save:306,print:50,share:18,coloring:25,recreate:62,love_it:10,not_really:9},
+    {d:"2026-03-18",save:245,print:32,share:11,coloring:24,recreate:41,love_it:7,not_really:7},
+    {d:"2026-03-19",save:270,print:53,share:27,coloring:23,recreate:53,love_it:5,not_really:7},
+    {d:"2026-03-20",save:245,print:36,share:48,coloring:20,recreate:55,love_it:6,not_really:4},
+    {d:"2026-03-21",save:291,print:54,share:15,coloring:29,recreate:74,love_it:5,not_really:5},
+    {d:"2026-03-22",save:142,print:57,share:17,coloring:16,recreate:38,love_it:13,not_really:7},
+    {d:"2026-03-23",save:272,print:42,share:32,coloring:44,recreate:80,love_it:13,not_really:5},
+    {d:"2026-03-24",save:296,print:46,share:40,coloring:27,recreate:61,love_it:11,not_really:4},
+    {d:"2026-03-25",save:279,print:72,share:35,coloring:26,recreate:36,love_it:5,not_really:6},
+    {d:"2026-03-26",save:582,print:61,share:36,coloring:35,recreate:36,love_it:10,not_really:3},
+    {d:"2026-03-27",save:246,print:100,share:28,coloring:33,recreate:42,love_it:11,not_really:3},
+    {d:"2026-03-28",save:272,print:74,share:20,coloring:34,recreate:32,love_it:23,not_really:4},
+    {d:"2026-03-29",save:207,print:67,share:26,coloring:23,recreate:16,love_it:5,not_really:4},
+    {d:"2026-03-30",save:572,print:78,share:54,coloring:45,recreate:136,love_it:9,not_really:9},
+    {d:"2026-03-31",save:427,print:75,share:61,coloring:54,recreate:51,love_it:10,not_really:6},
+    {d:"2026-04-01",save:649,print:185,share:65,coloring:65,recreate:127,love_it:11,not_really:14},
+    {d:"2026-04-02",save:506,print:113,share:47,coloring:51,recreate:76,love_it:14,not_really:10},
+    {d:"2026-04-03",save:518,print:187,share:170,coloring:56,recreate:62,love_it:7,not_really:8},
+    {d:"2026-04-04",save:450,print:135,share:84,coloring:46,recreate:69,love_it:15,not_really:8},
+    {d:"2026-04-05",save:485,print:154,share:100,coloring:63,recreate:61,love_it:11,not_really:11},
+    {d:"2026-04-06",save:652,print:165,share:123,coloring:61,recreate:79,love_it:19,not_really:5},
+    {d:"2026-04-07",save:568,print:117,share:166,coloring:51,recreate:116,love_it:29,not_really:8},
+    {d:"2026-04-08",save:374,print:152,share:54,coloring:45,recreate:139,love_it:16,not_really:9},
+    {d:"2026-04-09",save:476,print:146,share:30,coloring:41,recreate:69,love_it:11,not_really:13},
+    {d:"2026-04-10",save:567,print:138,share:65,coloring:41,recreate:163,love_it:17,not_really:7},
+    {d:"2026-04-11",save:516,print:64,share:27,coloring:34,recreate:152,love_it:10,not_really:4},
+    {d:"2026-04-12",save:363,print:112,share:30,coloring:66,recreate:21,love_it:11,not_really:10},
+    {d:"2026-04-13",save:330,print:90,share:29,coloring:32,recreate:25,love_it:18,not_really:9},
+    {d:"2026-04-14",save:629,print:76,share:27,coloring:51,recreate:166,love_it:8,not_really:8},
+    {d:"2026-04-15",save:293,print:78,share:23,coloring:63,recreate:14,love_it:9,not_really:13},
+    {d:"2026-04-16",save:288,print:61,share:24,coloring:25,recreate:7,love_it:7,not_really:10},
+    {d:"2026-04-17",save:299,print:41,share:21,coloring:30,recreate:41,love_it:8,not_really:16},
+    {d:"2026-04-18",save:298,print:84,share:12,coloring:29,recreate:17,love_it:6,not_really:4},
+    {d:"2026-04-19",save:264,print:100,share:17,coloring:35,recreate:11,love_it:12,not_really:10},
+    {d:"2026-04-20",save:502,print:104,share:39,coloring:45,recreate:159,love_it:83,not_really:36},
+    {d:"2026-04-21",save:316,print:71,share:25,coloring:64,recreate:11,love_it:20,not_really:10},
+    {d:"2026-04-22",save:455,print:38,share:50,coloring:33,recreate:84,love_it:48,not_really:29},
+    {d:"2026-04-23",save:331,print:91,share:36,coloring:56,recreate:25,love_it:7,not_really:10},
+    {d:"2026-04-24",save:288,print:55,share:33,coloring:31,recreate:18,love_it:10,not_really:10},
+    {d:"2026-04-25",save:283,print:46,share:31,coloring:23,recreate:27,love_it:5,not_really:2},
+    {d:"2026-04-26",save:231,print:75,share:42,coloring:30,recreate:14,love_it:5,not_really:7},
+    {d:"2026-04-27",save:214,print:58,share:46,coloring:26,recreate:23,love_it:10,not_really:5},
+    {d:"2026-04-28",save:156,print:75,share:30,coloring:19,recreate:1,love_it:3,not_really:9},
+    {d:"2026-04-29",save:200,print:90,share:7,coloring:30,recreate:1,love_it:3,not_really:5},
+    {d:"2026-04-30",save:165,print:51,share:3,coloring:18,recreate:4,love_it:4,not_really:2},
+    {d:"2026-05-01",save:119,print:126,share:6,coloring:24,recreate:1,love_it:9,not_really:9},
+    {d:"2026-05-02",save:196,print:50,share:7,coloring:24,recreate:2,love_it:8,not_really:2},
+    {d:"2026-05-03",save:221,print:48,share:18,coloring:15,recreate:3,love_it:13,not_really:5},
+    {d:"2026-05-04",save:140,print:28,share:17,coloring:15,recreate:11,love_it:8,not_really:3},
+    {d:"2026-05-05",save:147,print:35,share:19,coloring:59,recreate:9,love_it:3,not_really:2},
+    {d:"2026-05-06",save:75,print:12,share:0,coloring:12,recreate:2,love_it:12,not_really:8}
+  ],
+  userGenDist: [
+    {d:"2026-02-05",b1:41,b2:50,b3_5:25,b6_10:10,b11_20:6,b21:3,gu:135,g:490},
+    {d:"2026-02-06",b1:50,b2:46,b3_5:37,b6_10:19,b11_20:5,b21:3,gu:160,g:564},
+    {d:"2026-02-07",b1:15,b2:15,b3_5:12,b6_10:16,b11_20:2,b21:2,gu:62,g:300},
+    {d:"2026-02-08",b1:15,b2:32,b3_5:17,b6_10:13,b11_20:5,b21:0,gu:82,g:323},
+    {d:"2026-02-09",b1:28,b2:23,b3_5:19,b6_10:6,b11_20:3,b21:3,gu:82,g:296},
+    {d:"2026-02-10",b1:15,b2:20,b3_5:15,b6_10:15,b11_20:3,b21:0,gu:68,g:263},
+    {d:"2026-02-11",b1:42,b2:37,b3_5:30,b6_10:16,b11_20:8,b21:1,gu:134,g:486},
+    {d:"2026-02-12",b1:18,b2:22,b3_5:13,b6_10:10,b11_20:2,b21:2,gu:67,g:268},
+    {d:"2026-02-13",b1:15,b2:19,b3_5:10,b6_10:8,b11_20:6,b21:5,gu:63,g:470},
+    {d:"2026-02-14",b1:15,b2:18,b3_5:11,b6_10:8,b11_20:2,b21:2,gu:56,g:231},
+    {d:"2026-02-15",b1:17,b2:34,b3_5:14,b6_10:10,b11_20:4,b21:0,gu:79,g:258},
+    {d:"2026-02-16",b1:35,b2:63,b3_5:25,b6_10:31,b11_20:6,b21:1,gu:161,g:646},
+    {d:"2026-02-17",b1:20,b2:62,b3_5:27,b6_10:25,b11_20:9,b21:4,gu:147,g:705},
+    {d:"2026-02-18",b1:37,b2:43,b3_5:26,b6_10:26,b11_20:9,b21:2,gu:143,g:614},
+    {d:"2026-02-19",b1:15,b2:35,b3_5:13,b6_10:16,b11_20:4,b21:2,gu:85,g:402},
+    {d:"2026-02-20",b1:19,b2:38,b3_5:27,b6_10:12,b11_20:4,b21:4,gu:104,g:498},
+    {d:"2026-02-21",b1:22,b2:43,b3_5:25,b6_10:17,b11_20:6,b21:2,gu:115,g:448},
+    {d:"2026-02-22",b1:32,b2:59,b3_5:23,b6_10:20,b11_20:9,b21:2,gu:145,g:587},
+    {d:"2026-02-23",b1:19,b2:34,b3_5:16,b6_10:10,b11_20:3,b21:1,gu:83,g:293},
+    {d:"2026-02-24",b1:14,b2:32,b3_5:11,b6_10:7,b11_20:1,b21:2,gu:67,g:233},
+    {d:"2026-02-25",b1:23,b2:40,b3_5:12,b6_10:8,b11_20:3,b21:5,gu:91,g:396},
+    {d:"2026-02-26",b1:27,b2:15,b3_5:15,b6_10:10,b11_20:2,b21:1,gu:70,g:239},
+    {d:"2026-02-27",b1:28,b2:34,b3_5:18,b6_10:7,b11_20:1,b21:0,gu:88,g:236},
+    {d:"2026-02-28",b1:13,b2:19,b3_5:3,b6_10:1,b11_20:2,b21:3,gu:41,g:206},
+    {d:"2026-03-01",b1:18,b2:32,b3_5:11,b6_10:2,b11_20:3,b21:0,gu:66,g:177},
+    {d:"2026-03-02",b1:17,b2:25,b3_5:7,b6_10:6,b11_20:2,b21:1,gu:58,g:189},
+    {d:"2026-03-03",b1:12,b2:20,b3_5:4,b6_10:4,b11_20:1,b21:0,gu:41,g:113},
+    {d:"2026-03-04",b1:15,b2:29,b3_5:5,b6_10:3,b11_20:3,b21:2,gu:57,g:221},
+    {d:"2026-03-05",b1:12,b2:26,b3_5:8,b6_10:3,b11_20:1,b21:1,gu:51,g:159},
+    {d:"2026-03-06",b1:28,b2:32,b3_5:20,b6_10:1,b11_20:2,b21:1,gu:84,g:227},
+    {d:"2026-03-07",b1:16,b2:38,b3_5:48,b6_10:5,b11_20:2,b21:1,gu:110,g:344},
+    {d:"2026-03-08",b1:14,b2:33,b3_5:49,b6_10:0,b11_20:2,b21:1,gu:99,g:288},
+    {d:"2026-03-09",b1:15,b2:39,b3_5:41,b6_10:0,b11_20:4,b21:6,gu:105,g:569},
+    {d:"2026-03-10",b1:12,b2:53,b3_5:53,b6_10:5,b11_20:0,b21:6,gu:129,g:530},
+    {d:"2026-03-11",b1:21,b2:57,b3_5:61,b6_10:13,b11_20:3,b21:1,gu:156,g:731},
+    {d:"2026-03-12",b1:32,b2:67,b3_5:95,b6_10:6,b11_20:7,b21:7,gu:214,g:979},
+    {d:"2026-03-13",b1:41,b2:76,b3_5:91,b6_10:10,b11_20:1,b21:6,gu:225,g:780},
+    {d:"2026-03-14",b1:35,b2:53,b3_5:88,b6_10:9,b11_20:4,b21:1,gu:190,g:574},
+    {d:"2026-03-15",b1:36,b2:78,b3_5:120,b6_10:8,b11_20:6,b21:8,gu:256,g:1044},
+    {d:"2026-03-16",b1:46,b2:90,b3_5:116,b6_10:7,b11_20:3,b21:2,gu:264,g:877},
+    {d:"2026-03-17",b1:43,b2:62,b3_5:96,b6_10:6,b11_20:5,b21:3,gu:215,g:692},
+    {d:"2026-03-18",b1:57,b2:60,b3_5:89,b6_10:3,b11_20:4,b21:4,gu:217,g:662},
+    {d:"2026-03-19",b1:58,b2:62,b3_5:77,b6_10:4,b11_20:3,b21:4,gu:208,g:643},
+    {d:"2026-03-20",b1:56,b2:56,b3_5:46,b6_10:5,b11_20:5,b21:3,gu:171,g:573},
+    {d:"2026-03-21",b1:36,b2:24,b3_5:29,b6_10:10,b11_20:3,b21:3,gu:105,g:495},
+    {d:"2026-03-22",b1:24,b2:26,b3_5:34,b6_10:6,b11_20:2,b21:2,gu:94,g:329},
+    {d:"2026-03-23",b1:41,b2:39,b3_5:22,b6_10:4,b11_20:4,b21:9,gu:119,g:617},
+    {d:"2026-03-24",b1:39,b2:54,b3_5:56,b6_10:7,b11_20:8,b21:6,gu:170,g:710},
+    {d:"2026-03-25",b1:94,b2:32,b3_5:37,b6_10:4,b11_20:6,b21:3,gu:176,g:473},
+    {d:"2026-03-26",b1:165,b2:15,b3_5:6,b6_10:3,b11_20:1,b21:1,gu:191,g:286},
+    {d:"2026-03-27",b1:162,b2:7,b3_5:2,b6_10:3,b11_20:0,b21:0,gu:174,g:205},
+    {d:"2026-03-28",b1:166,b2:7,b3_5:4,b6_10:0,b11_20:0,b21:1,gu:178,g:227},
+    {d:"2026-03-29",b1:137,b2:4,b3_5:7,b6_10:1,b11_20:0,b21:0,gu:149,g:179},
+    {d:"2026-03-30",b1:151,b2:7,b3_5:3,b6_10:1,b11_20:1,b21:0,gu:163,g:198},
+    {d:"2026-03-31",b1:273,b2:22,b3_5:5,b6_10:3,b11_20:2,b21:0,gu:305,g:382},
+    {d:"2026-04-01",b1:264,b2:12,b3_5:7,b6_10:2,b11_20:1,b21:1,gu:287,g:379},
+    {d:"2026-04-02",b1:200,b2:8,b3_5:5,b6_10:0,b11_20:1,b21:1,gu:215,g:275},
+    {d:"2026-04-03",b1:232,b2:10,b3_5:1,b6_10:1,b11_20:0,b21:2,gu:246,g:359},
+    {d:"2026-04-04",b1:186,b2:16,b3_5:4,b6_10:0,b11_20:0,b21:1,gu:207,g:265},
+    {d:"2026-04-05",b1:252,b2:23,b3_5:4,b6_10:2,b11_20:2,b21:0,gu:283,g:345},
+    {d:"2026-04-06",b1:274,b2:40,b3_5:24,b6_10:2,b11_20:3,b21:1,gu:344,g:513},
+    {d:"2026-04-07",b1:259,b2:45,b3_5:14,b6_10:3,b11_20:2,b21:1,gu:324,g:499},
+    {d:"2026-04-08",b1:275,b2:58,b3_5:26,b6_10:4,b11_20:2,b21:3,gu:368,g:637},
+    {d:"2026-04-09",b1:203,b2:30,b3_5:4,b6_10:1,b11_20:0,b21:0,gu:238,g:282},
+    {d:"2026-04-10",b1:192,b2:29,b3_5:3,b6_10:1,b11_20:0,b21:0,gu:225,g:267},
+    {d:"2026-04-11",b1:166,b2:14,b3_5:6,b6_10:0,b11_20:0,b21:0,gu:186,g:213},
+    {d:"2026-04-12",b1:176,b2:28,b3_5:6,b6_10:1,b11_20:0,b21:0,gu:211,g:258},
+    {d:"2026-04-13",b1:152,b2:21,b3_5:4,b6_10:0,b11_20:1,b21:0,gu:178,g:218},
+    {d:"2026-04-14",b1:167,b2:30,b3_5:7,b6_10:0,b11_20:0,b21:1,gu:205,g:277},
+    {d:"2026-04-15",b1:143,b2:26,b3_5:5,b6_10:1,b11_20:0,b21:0,gu:175,g:218},
+    {d:"2026-04-16",b1:120,b2:14,b3_5:3,b6_10:1,b11_20:0,b21:0,gu:138,g:166},
+    {d:"2026-04-17",b1:99,b2:15,b3_5:7,b6_10:1,b11_20:0,b21:0,gu:122,g:159},
+    {d:"2026-04-18",b1:115,b2:20,b3_5:3,b6_10:0,b11_20:0,b21:0,gu:138,g:165},
+    {d:"2026-04-19",b1:144,b2:12,b3_5:3,b6_10:0,b11_20:0,b21:0,gu:159,g:179},
+    {d:"2026-04-20",b1:125,b2:23,b3_5:4,b6_10:1,b11_20:0,b21:0,gu:153,g:193},
+    {d:"2026-04-21",b1:129,b2:18,b3_5:2,b6_10:1,b11_20:0,b21:0,gu:150,g:182},
+    {d:"2026-04-22",b1:90,b2:12,b3_5:6,b6_10:1,b11_20:2,b21:1,gu:112,g:200},
+    {d:"2026-04-23",b1:120,b2:29,b3_5:14,b6_10:0,b11_20:0,b21:0,gu:163,g:225},
+    {d:"2026-04-24",b1:108,b2:19,b3_5:4,b6_10:0,b11_20:1,b21:0,gu:132,g:174},
+    {d:"2026-04-25",b1:84,b2:12,b3_5:2,b6_10:0,b11_20:0,b21:0,gu:98,g:115},
+    {d:"2026-04-26",b1:89,b2:26,b3_5:3,b6_10:0,b11_20:0,b21:0,gu:118,g:150},
+    {d:"2026-04-27",b1:88,b2:11,b3_5:4,b6_10:0,b11_20:0,b21:0,gu:103,g:122},
+    {d:"2026-04-28",b1:26,b2:3,b3_5:2,b6_10:0,b11_20:0,b21:0,gu:31,g:40},
+    {d:"2026-04-29",b1:21,b2:4,b3_5:1,b6_10:1,b11_20:0,b21:0,gu:27,g:42},
+    {d:"2026-04-30",b1:19,b2:2,b3_5:2,b6_10:0,b11_20:0,b21:0,gu:23,g:31},
+    {d:"2026-05-01",b1:10,b2:8,b3_5:1,b6_10:0,b11_20:0,b21:0,gu:19,g:30},
+    {d:"2026-05-02",b1:13,b2:2,b3_5:1,b6_10:1,b11_20:0,b21:0,gu:17,g:26},
+    {d:"2026-05-03",b1:16,b2:1,b3_5:1,b6_10:0,b11_20:0,b21:0,gu:18,g:21},
+    {d:"2026-05-04",b1:20,b2:7,b3_5:1,b6_10:2,b11_20:1,b21:0,gu:31,g:75},
+    {d:"2026-05-05",b1:44,b2:14,b3_5:7,b6_10:3,b11_20:3,b21:1,gu:72,g:197},
+    {d:"2026-05-06",b1:16,b2:1,b3_5:1,b6_10:0,b11_20:0,b21:0,gu:18,g:22}
+  ],
+  styles90d: [
+    {s:"Coloring Book",g:10861,u:2848},{s:"Detailed (Bold)",g:8986,u:5287},{s:"Simple - Bold",g:2563,u:1951},
+    {s:"Caricature",g:1499,u:459},{s:"Simple",g:1080,u:593},{s:"Crayon",g:1078,u:433},
+    {s:"Crosshatch",g:793,u:290},{s:"Water Painting",g:599,u:158},{s:"Detailed",g:487,u:203},
+    {s:"Detailed Bold",g:381,u:378},{s:"Chibi",g:358,u:175},{s:"Pencil Sketch",g:358,u:152},
+    {s:"Oil Painting",g:317,u:86},{s:"Coloring Book (Simple - Bold)",g:283,u:81},
+    {s:"Coloring Book ",g:260,u:120},{s:"Style B",g:235,u:182},{s:"Simple Bold",g:194,u:191},
+    {s:"Watercolor",g:162,u:74},{s:"Style A",g:148,u:118},{s:"Style C",g:94,u:66},
+    {s:"Colored Pencil",g:84,u:19},{s:"Coloring Book test",g:76,u:22},{s:"Detailed Familiar",g:67,u:24},
+    {s:"Cartoon Line",g:55,u:28},{s:"Kids Friendly",g:49,u:21},{s:"Bold Outline",g:47,u:18},
+    {s:"Disney-Like",g:46,u:27},{s:"Oil painting",g:44,u:22},{s:"Charcoal",g:36,u:10},
+    {s:"Ink Line Art",g:31,u:11},{s:"Minimal Line",g:31,u:18},{s:"Crosshatch Style",g:20,u:17},
+    {s:"Crayon Complex",g:16,u:11},{s:"Boy",g:12,u:8},{s:"Family",g:12,u:7},
+    {s:"Ballet Girl",g:12,u:6},{s:"Sight-seeing",g:11,u:6},{s:"Fantasy Animal",g:9,u:8},
+    {s:"Disney Princess",g:6,u:4},{s:"DreamWorks Smirk",g:5,u:2}
+  ],
+  styleAction: [
+    {s:"Detailed (Bold)",save:8517,print:2891,share:1032,coloring:1059,recreate:871,love_it:281,not_really:171},
+    {s:"Coloring Book",save:3134,print:714,share:501,coloring:1108,recreate:922,love_it:77,not_really:60},
+    {s:"Simple - Bold",save:1508,print:528,share:227,coloring:108,recreate:141,love_it:67,not_really:104},
+    {s:"Simple",save:1450,print:334,share:109,coloring:239,recreate:264,love_it:17,not_really:14},
+    {s:"Caricature",save:1389,print:86,share:188,coloring:21,recreate:684,love_it:109,not_really:75},
+    {s:"Water Painting",save:1218,print:53,share:134,coloring:0,recreate:458,love_it:24,not_really:5},
+    {s:"Crosshatch",save:932,print:99,share:67,coloring:5,recreate:130,love_it:20,not_really:4},
+    {s:"Detailed",save:671,print:158,share:77,coloring:91,recreate:90,love_it:14,not_really:7},
+    {s:"Crayon",save:664,print:51,share:199,coloring:38,recreate:178,love_it:13,not_really:10},
+    {s:"Watercolor",save:477,print:35,share:67,coloring:90,recreate:98,love_it:14,not_really:0},
+    {s:"Oil painting",save:310,print:12,share:15,coloring:0,recreate:39,love_it:10,not_really:1},
+    {s:"Chibi",save:281,print:29,share:19,coloring:40,recreate:62,love_it:19,not_really:17},
+    {s:"Pencil Sketch",save:219,print:49,share:45,coloring:7,recreate:47,love_it:3,not_really:1},
+    {s:"Colored Pencil",save:178,print:5,share:45,coloring:10,recreate:64,love_it:2,not_really:0},
+    {s:"Oil Painting",save:174,print:7,share:13,coloring:0,recreate:61,love_it:1,not_really:2}
+  ],
+  styleDaily: [
+{d:"2026-02-05",s:"Coloring Book",g:321},{d:"2026-02-06",s:"Coloring Book",g:403},{d:"2026-02-07",s:"Coloring Book",g:255},{d:"2026-02-08",s:"Coloring Book",g:259},{d:"2026-02-09",s:"Coloring Book",g:245},{d:"2026-02-10",s:"Coloring Book",g:198},{d:"2026-02-11",s:"Caricature",g:1},{d:"2026-02-11",s:"Coloring Book",g:365},{d:"2026-02-12",s:"Caricature",g:9},{d:"2026-02-12",s:"Coloring Book",g:197},{d:"2026-02-13",s:"Caricature",g:33},{d:"2026-02-13",s:"Coloring Book",g:376},{d:"2026-02-14",s:"Caricature",g:24},{d:"2026-02-14",s:"Coloring Book",g:159},{d:"2026-02-15",s:"Caricature",g:22},{d:"2026-02-15",s:"Coloring Book",g:203},{d:"2026-02-16",s:"Caricature",g:40},{d:"2026-02-16",s:"Coloring Book",g:499},{d:"2026-02-17",s:"Caricature",g:82},{d:"2026-02-17",s:"Coloring Book",g:504},{d:"2026-02-18",s:"Caricature",g:59},{d:"2026-02-18",s:"Coloring Book",g:469},{d:"2026-02-19",s:"Caricature",g:57},{d:"2026-02-19",s:"Coloring Book",g:282},{d:"2026-02-20",s:"Caricature",g:35},{d:"2026-02-20",s:"Coloring Book",g:319},{d:"2026-02-21",s:"Caricature",g:24},{d:"2026-02-21",s:"Coloring Book",g:356},{d:"2026-02-22",s:"Caricature",g:47},{d:"2026-02-22",s:"Coloring Book",g:471},{d:"2026-02-23",s:"Caricature",g:20},{d:"2026-02-23",s:"Coloring Book",g:214},{d:"2026-02-24",s:"Caricature",g:37},{d:"2026-02-24",s:"Coloring Book",g:162},{d:"2026-02-25",s:"Caricature",g:29},{d:"2026-02-25",s:"Coloring Book",g:273},{d:"2026-02-26",s:"Caricature",g:20},{d:"2026-02-26",s:"Coloring Book",g:180},{d:"2026-02-27",s:"Caricature",g:22},{d:"2026-02-27",s:"Coloring Book",g:179},{d:"2026-02-28",s:"Caricature",g:66},{d:"2026-02-28",s:"Coloring Book",g:86},{d:"2026-03-01",s:"Caricature",g:14},{d:"2026-03-01",s:"Coloring Book",g:149},{d:"2026-03-02",s:"Caricature",g:10},{d:"2026-03-02",s:"Coloring Book",g:151},{d:"2026-03-03",s:"Caricature",g:6},{d:"2026-03-03",s:"Coloring Book",g:82},{d:"2026-03-04",s:"Caricature",g:9},{d:"2026-03-04",s:"Coloring Book",g:125},{d:"2026-03-05",s:"Caricature",g:4},{d:"2026-03-05",s:"Coloring Book",g:91},{d:"2026-03-06",s:"Caricature",g:25},{d:"2026-03-06",s:"Coloring Book",g:144},{d:"2026-03-07",s:"Caricature",g:17},{d:"2026-03-07",s:"Coloring Book",g:249},{d:"2026-03-08",s:"Caricature",g:42},{d:"2026-03-08",s:"Coloring Book",g:215},{d:"2026-03-09",s:"Caricature",g:44},{d:"2026-03-09",s:"Coloring Book",g:390},{d:"2026-03-10",s:"Caricature",g:58},{d:"2026-03-10",s:"Coloring Book",g:331},{d:"2026-03-11",s:"Caricature",g:29},{d:"2026-03-11",s:"Coloring Book",g:515},{d:"2026-03-12",s:"Caricature",g:88},{d:"2026-03-12",s:"Coloring Book",g:551},{d:"2026-03-13",s:"Caricature",g:112},{d:"2026-03-13",s:"Coloring Book",g:525},{d:"2026-03-14",s:"Caricature",g:38},{d:"2026-03-14",s:"Coloring Book",g:311},{d:"2026-03-14",s:"Detailed (Bold)",g:1},{d:"2026-03-15",s:"Caricature",g:67},{d:"2026-03-15",s:"Detailed (Bold)",g:708},{d:"2026-03-15",s:"Simple",g:39},{d:"2026-03-16",s:"Caricature",g:58},{d:"2026-03-16",s:"Coloring Book",g:57},{d:"2026-03-16",s:"Detailed (Bold)",g:561},{d:"2026-03-16",s:"Simple",g:77},{d:"2026-03-17",s:"Caricature",g:29},{d:"2026-03-17",s:"Detailed (Bold)",g:417},{d:"2026-03-17",s:"Simple",g:34},{d:"2026-03-17",s:"Simple - Bold",g:88},{d:"2026-03-18",s:"Caricature",g:13},{d:"2026-03-18",s:"Detailed (Bold)",g:287},{d:"2026-03-18",s:"Simple",g:15},{d:"2026-03-18",s:"Simple - Bold",g:154},{d:"2026-03-19",s:"Caricature",g:10},{d:"2026-03-19",s:"Detailed (Bold)",g:328},{d:"2026-03-19",s:"Simple",g:70},{d:"2026-03-19",s:"Simple - Bold",g:138},{d:"2026-03-20",s:"Caricature",g:16},{d:"2026-03-20",s:"Detailed (Bold)",g:229},{d:"2026-03-20",s:"Simple",g:51},{d:"2026-03-20",s:"Simple - Bold",g:102},{d:"2026-03-21",s:"Caricature",g:4},{d:"2026-03-21",s:"Detailed (Bold)",g:157},{d:"2026-03-21",s:"Simple",g:142},{d:"2026-03-21",s:"Simple - Bold",g:66},{d:"2026-03-22",s:"Caricature",g:26},{d:"2026-03-22",s:"Detailed (Bold)",g:138},{d:"2026-03-22",s:"Simple",g:19},{d:"2026-03-22",s:"Simple - Bold",g:47},{d:"2026-03-23",s:"Caricature",g:33},{d:"2026-03-23",s:"Detailed (Bold)",g:217},{d:"2026-03-23",s:"Simple",g:28},{d:"2026-03-23",s:"Simple - Bold",g:113},{d:"2026-03-24",s:"Caricature",g:13},{d:"2026-03-24",s:"Detailed (Bold)",g:335},{d:"2026-03-24",s:"Simple",g:31},{d:"2026-03-24",s:"Simple - Bold",g:132},{d:"2026-03-25",s:"Caricature",g:7},{d:"2026-03-25",s:"Detailed (Bold)",g:290},{d:"2026-03-25",s:"Simple",g:27},{d:"2026-03-25",s:"Simple - Bold",g:65},{d:"2026-03-26",s:"Caricature",g:2},{d:"2026-03-26",s:"Detailed (Bold)",g:163},{d:"2026-03-26",s:"Simple",g:12},{d:"2026-03-26",s:"Simple - Bold",g:45},{d:"2026-03-27",s:"Detailed (Bold)",g:113},{d:"2026-03-27",s:"Simple",g:7},{d:"2026-03-27",s:"Simple - Bold",g:45},{d:"2026-03-28",s:"Caricature",g:1},{d:"2026-03-28",s:"Detailed (Bold)",g:131},{d:"2026-03-28",s:"Simple",g:15},{d:"2026-03-28",s:"Simple - Bold",g:44},{d:"2026-03-29",s:"Detailed (Bold)",g:114},{d:"2026-03-29",s:"Simple",g:3},{d:"2026-03-29",s:"Simple - Bold",g:41},{d:"2026-03-30",s:"Caricature",g:3},{d:"2026-03-30",s:"Detailed (Bold)",g:109},{d:"2026-03-30",s:"Simple",g:6},{d:"2026-03-30",s:"Simple - Bold",g:46},{d:"2026-03-31",s:"Caricature",g:2},{d:"2026-03-31",s:"Detailed (Bold)",g:197},{d:"2026-03-31",s:"Simple",g:12},{d:"2026-03-31",s:"Simple - Bold",g:92},{d:"2026-04-01",s:"Caricature",g:1},{d:"2026-04-01",s:"Detailed (Bold)",g:254},{d:"2026-04-01",s:"Simple",g:11},{d:"2026-04-01",s:"Simple - Bold",g:69},{d:"2026-04-02",s:"Caricature",g:1},{d:"2026-04-02",s:"Detailed (Bold)",g:165},{d:"2026-04-02",s:"Simple",g:8},{d:"2026-04-02",s:"Simple - Bold",g:57},{d:"2026-04-03",s:"Caricature",g:1},{d:"2026-04-03",s:"Detailed (Bold)",g:248},{d:"2026-04-03",s:"Simple",g:6},{d:"2026-04-03",s:"Simple - Bold",g:80},{d:"2026-04-04",s:"Caricature",g:1},{d:"2026-04-04",s:"Detailed (Bold)",g:163},{d:"2026-04-04",s:"Simple",g:13},{d:"2026-04-04",s:"Simple - Bold",g:47},{d:"2026-04-05",s:"Caricature",g:9},{d:"2026-04-05",s:"Detailed (Bold)",g:204},{d:"2026-04-05",s:"Simple",g:10},{d:"2026-04-05",s:"Simple - Bold",g:81},{d:"2026-04-06",s:"Caricature",g:6},{d:"2026-04-06",s:"Detailed (Bold)",g:432},{d:"2026-04-06",s:"Simple",g:17},{d:"2026-04-06",s:"Simple - Bold",g:6},{d:"2026-04-07",s:"Caricature",g:1},{d:"2026-04-07",s:"Detailed (Bold)",g:376},{d:"2026-04-07",s:"Simple",g:21},{d:"2026-04-07",s:"Simple - Bold",g:41},{d:"2026-04-08",s:"Caricature",g:9},{d:"2026-04-08",s:"Detailed (Bold)",g:289},{d:"2026-04-08",s:"Simple",g:25},{d:"2026-04-08",s:"Simple - Bold",g:98},{d:"2026-04-09",s:"Caricature",g:4},{d:"2026-04-09",s:"Detailed (Bold)",g:181},{d:"2026-04-09",s:"Simple",g:15},{d:"2026-04-09",s:"Simple - Bold",g:64},{d:"2026-04-10",s:"Detailed (Bold)",g:163},{d:"2026-04-10",s:"Simple",g:16},{d:"2026-04-10",s:"Simple - Bold",g:60},{d:"2026-04-11",s:"Detailed (Bold)",g:129},{d:"2026-04-11",s:"Simple",g:15},{d:"2026-04-11",s:"Simple - Bold",g:57},{d:"2026-04-12",s:"Caricature",g:3},{d:"2026-04-12",s:"Detailed (Bold)",g:143},{d:"2026-04-12",s:"Simple",g:20},{d:"2026-04-12",s:"Simple - Bold",g:70},{d:"2026-04-13",s:"Detailed (Bold)",g:133},{d:"2026-04-13",s:"Simple",g:18},{d:"2026-04-13",s:"Simple - Bold",g:53},{d:"2026-04-14",s:"Caricature",g:2},{d:"2026-04-14",s:"Detailed (Bold)",g:162},{d:"2026-04-14",s:"Simple",g:16},{d:"2026-04-14",s:"Simple - Bold",g:73},{d:"2026-04-15",s:"Detailed (Bold)",g:129},{d:"2026-04-15",s:"Simple",g:19},{d:"2026-04-15",s:"Simple - Bold",g:47},{d:"2026-04-16",s:"Caricature",g:1},{d:"2026-04-16",s:"Detailed (Bold)",g:86},{d:"2026-04-16",s:"Simple",g:10},{d:"2026-04-16",s:"Simple - Bold",g:49},{d:"2026-04-17",s:"Detailed (Bold)",g:97},{d:"2026-04-17",s:"Simple",g:14},{d:"2026-04-17",s:"Simple - Bold",g:28},{d:"2026-04-18",s:"Caricature",g:3},{d:"2026-04-18",s:"Detailed (Bold)",g:90},{d:"2026-04-18",s:"Simple",g:11},{d:"2026-04-18",s:"Simple - Bold",g:49},{d:"2026-04-19",s:"Caricature",g:1},{d:"2026-04-19",s:"Detailed (Bold)",g:108},{d:"2026-04-19",s:"Simple",g:13},{d:"2026-04-19",s:"Simple - Bold",g:43},{d:"2026-04-20",s:"Caricature",g:7},{d:"2026-04-20",s:"Detailed (Bold)",g:108},{d:"2026-04-20",s:"Simple",g:15},{d:"2026-04-20",s:"Simple - Bold",g:35},{d:"2026-04-21",s:"Caricature",g:2},{d:"2026-04-21",s:"Detailed (Bold)",g:106},{d:"2026-04-21",s:"Simple",g:13},{d:"2026-04-21",s:"Simple - Bold",g:46},{d:"2026-04-22",s:"Caricature",g:20},{d:"2026-04-22",s:"Detailed (Bold)",g:112},{d:"2026-04-22",s:"Simple",g:20},{d:"2026-04-22",s:"Simple - Bold",g:21},{d:"2026-04-23",s:"Caricature",g:2},{d:"2026-04-23",s:"Detailed (Bold)",g:108},{d:"2026-04-23",s:"Simple",g:37},{d:"2026-04-23",s:"Simple - Bold",g:30},{d:"2026-04-24",s:"Caricature",g:3},{d:"2026-04-24",s:"Detailed (Bold)",g:73},{d:"2026-04-24",s:"Simple",g:13},{d:"2026-04-24",s:"Simple - Bold",g:32},{d:"2026-04-25",s:"Caricature",g:4},{d:"2026-04-25",s:"Detailed (Bold)",g:59},{d:"2026-04-25",s:"Simple",g:8},{d:"2026-04-25",s:"Simple - Bold",g:30},{d:"2026-04-26",s:"Caricature",g:2},{d:"2026-04-26",s:"Detailed (Bold)",g:87},{d:"2026-04-26",s:"Simple",g:18},{d:"2026-04-26",s:"Simple - Bold",g:25},{d:"2026-04-27",s:"Caricature",g:1},{d:"2026-04-27",s:"Detailed (Bold)",g:78},{d:"2026-04-27",s:"Simple",g:10},{d:"2026-04-27",s:"Simple - Bold",g:18},{d:"2026-04-28",s:"Detailed (Bold)",g:20},{d:"2026-04-28",s:"Simple",g:8},{d:"2026-04-28",s:"Simple - Bold",g:4},{d:"2026-04-29",s:"Caricature",g:3},{d:"2026-04-29",s:"Detailed (Bold)",g:13},{d:"2026-04-29",s:"Simple",g:9},{d:"2026-04-29",s:"Simple - Bold",g:3},{d:"2026-04-30",s:"Detailed (Bold)",g:7},{d:"2026-04-30",s:"Simple",g:8},{d:"2026-04-30",s:"Simple - Bold",g:7},{d:"2026-05-01",s:"Detailed (Bold)",g:10},{d:"2026-05-01",s:"Simple",g:6},{d:"2026-05-01",s:"Simple - Bold",g:5},{d:"2026-05-02",s:"Detailed (Bold)",g:12},{d:"2026-05-02",s:"Simple",g:4},{d:"2026-05-02",s:"Simple - Bold",g:2},{d:"2026-05-03",s:"Detailed (Bold)",g:4},{d:"2026-05-03",s:"Simple",g:6},{d:"2026-05-03",s:"Simple - Bold",g:5},{d:"2026-05-04",s:"Caricature",g:4},{d:"2026-05-04",s:"Detailed (Bold)",g:39},{d:"2026-05-04",s:"Simple",g:8},{d:"2026-05-04",s:"Simple - Bold",g:2},{d:"2026-05-05",s:"Caricature",g:1},{d:"2026-05-05",s:"Detailed (Bold)",g:91},{d:"2026-05-05",s:"Simple",g:30},{d:"2026-05-05",s:"Simple - Bold",g:7},{d:"2026-05-06",s:"Detailed (Bold)",g:12},{d:"2026-05-06",s:"Simple",g:1},{d:"2026-05-06",s:"Simple - Bold",g:1}
+  ]
+};
+
+/* ======================= APP ======================= */
+const ACTIONS = ['save','print','share','coloring','recreate','love_it','not_really'];
+const ACTION_COLORS = { save:'#4f8cff', print:'#7c5cff', share:'#2dd4bf', coloring:'#ec4899', recreate:'#fb923c', love_it:'#2ecf8a', not_really:'#ff5b6b' };
+const STYLE_COLORS = ['#4f8cff','#7c5cff','#2dd4bf','#ec4899','#fb923c','#2ecf8a','#eab308','#818cf8','#ff5b6b','#22d3ee','#a78bfa','#f472b6'];
+
+Chart.defaults.font.family = "'IBM Plex Sans', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#9aa3b2';
+Chart.defaults.borderColor = '#232938';
+
+const TIP = {
+  enabled: true, backgroundColor: '#0b0d12', titleColor: '#e6e9ef', bodyColor: '#e6e9ef',
+  borderColor: '#232938', borderWidth: 1, cornerRadius: 6, padding: 10,
+  titleFont: { family: "'IBM Plex Mono', monospace", size: 11, weight: '500' },
+  bodyFont: { family: "'IBM Plex Mono', monospace", size: 11 },
+  boxPadding: 4, displayColors: true
+};
+const xAxis = { grid:{display:false}, ticks:{color:'#5c6473', maxRotation:0, autoSkip:true, autoSkipPadding:16, font:{family:"'IBM Plex Mono', monospace", size:10}}, border:{color:'#232938'} };
+const yAxis = { grid:{color:'rgba(35,41,56,0.5)', drawTicks:false}, ticks:{color:'#5c6473', font:{family:"'IBM Plex Mono', monospace", size:10}, padding:8}, border:{display:false} };
+
+const state = { page:'overview', from:null, to:null, qStackMode:'abs', aHeatMode:'pct' };
+const charts = {};
+
+const fmt = n => n == null ? '—' : n.toLocaleString('en-US');
+const fmtPct = (n, dec=1) => n == null ? '—' : n.toFixed(dec) + '%';
+const sd = s => s.slice(5);
+const parseDate = s => new Date(s + 'T00:00:00');
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmtDate = d => d.toISOString().slice(0,10);
+const sum = arr => arr.reduce((a,b)=>a+b, 0);
+
+function getDailyRange() { return D.daily.filter(r => r.d >= state.from && r.d <= state.to); }
+function getActionRange() { return D.dailyActions.filter(r => r.d >= state.from && r.d <= state.to); }
+function getUserGenRange() { return D.userGenDist.filter(r => r.d >= state.from && r.d <= state.to); }
+function getStyleDailyRange() { return D.styleDaily.filter(r => r.d >= state.from && r.d <= state.to); }
+
+function makeChart(id, config) {
+  if (charts[id]) charts[id].destroy();
+  const el = document.getElementById(id);
+  if (!el) return null;
+  charts[id] = new Chart(el, config);
+  return charts[id];
+}
+
+/* ───── NAV / FILTER ───── */
+function initNav() {
+  document.querySelectorAll('#nav button').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#nav button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.page = b.dataset.page;
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === state.page));
+      renderAll();
+    });
+  });
+  document.querySelectorAll('#presetChips button').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#presetChips button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      const days = parseInt(b.dataset.days, 10);
+      const max = parseDate(D.maxDate);
+      state.to = D.maxDate;
+      state.from = fmtDate(addDays(max, -(days - 1)));
+      document.getElementById('dateFrom').value = state.from;
+      document.getElementById('dateTo').value = state.to;
+      renderAll();
+    });
+  });
+  const fromEl = document.getElementById('dateFrom');
+  const toEl = document.getElementById('dateTo');
+  fromEl.addEventListener('change', () => {
+    state.from = fromEl.value;
+    document.querySelectorAll('#presetChips button').forEach(x => x.classList.remove('active'));
+    renderAll();
+  });
+  toEl.addEventListener('change', () => {
+    state.to = toEl.value;
+    document.querySelectorAll('#presetChips button').forEach(x => x.classList.remove('active'));
+    renderAll();
+  });
+  fromEl.min = D.minDate; fromEl.max = D.maxDate;
+  toEl.min = D.minDate; toEl.max = D.maxDate;
+
+  document.getElementById('qStackAbs').addEventListener('click', () => { state.qStackMode='abs'; document.getElementById('qStackAbs').classList.add('active'); document.getElementById('qStackPct').classList.remove('active'); renderQuality(); });
+  document.getElementById('qStackPct').addEventListener('click', () => { state.qStackMode='pct'; document.getElementById('qStackPct').classList.add('active'); document.getElementById('qStackAbs').classList.remove('active'); renderQuality(); });
+  document.getElementById('aHeatPct').addEventListener('click', () => { state.aHeatMode='pct'; document.getElementById('aHeatPct').classList.add('active'); document.getElementById('aHeatAbs').classList.remove('active'); renderActions(); });
+  document.getElementById('aHeatAbs').addEventListener('click', () => { state.aHeatMode='abs'; document.getElementById('aHeatAbs').classList.add('active'); document.getElementById('aHeatPct').classList.remove('active'); renderActions(); });
+}
+
+function updateRangeInfo() {
+  const days = Math.round((parseDate(state.to) - parseDate(state.from)) / 86400000) + 1;
+  document.getElementById('rangeInfo').innerHTML =
+    `<span>${state.from}</span> → <span>${state.to}</span> · <span>${days} days</span>`;
+}
+
+/* ───── PAGE 1: OVERVIEW ───── */
+function renderOverview() {
+  const data = getDailyRange();
+  const adata = getActionRange();
+  const totSucc=sum(data.map(r=>r.s)), totFail=sum(data.map(r=>r.f)), totNsfw=sum(data.map(r=>r.n));
+  const totProc=sum(data.map(r=>r.p)), totAct=sum(data.map(r=>r.a)), totUsr=sum(data.map(r=>r.u));
+  const total = totSucc + totFail + totNsfw;
+  const succRate = total>0 ? totSucc/total*100 : 0;
+
+  document.getElementById('ovKpis').innerHTML = [
+    {label:'Users (sum)', val:fmt(totUsr), sub:data.length+' days'},
+    {label:'Gen success', val:fmt(totSucc), sub:fmtPct(succRate,1)+' rate', cls:'good'},
+    {label:'Gen fail', val:fmt(totFail), sub:fmtPct(total>0?totFail/total*100:0,1)+' rate', cls:'warn'},
+    {label:'NSFW', val:fmt(totNsfw), sub:fmtPct(total>0?totNsfw/total*100:0,1)+' rate', cls:'bad'},
+    {label:'Result actions', val:fmt(totAct), sub:fmt(totProc)+' processing'}
+  ].map(k => `<div class="kpi"><div class="kpi-label">${k.label}</div><div class="kpi-val ${k.cls||''}">${k.val}</div><div class="kpi-trend">${k.sub}</div></div>`).join('');
+
+  const labels = data.map(r => sd(r.d));
+  makeChart('ovStacked', {
+    type:'bar',
+    data:{ labels, datasets:[
+      {label:'Success', data:data.map(r=>r.s), backgroundColor:'#2ecf8a'},
+      {label:'Fail',    data:data.map(r=>r.f), backgroundColor:'#ffb648'},
+      {label:'NSFW',    data:data.map(r=>r.n), backgroundColor:'#ff5b6b'}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:TIP}, scales:{ x:{...xAxis, stacked:true}, y:{...yAxis, stacked:true, beginAtZero:true} }, interaction:{mode:'index', intersect:false} }
+  });
+
+  const rateData = data.map(r => { const t=r.s+r.f+r.n; return {sr:t>0?r.s/t*100:0, fr:t>0?r.f/t*100:0, nr:t>0?r.n/t*100:0}; });
+  makeChart('ovRate', {
+    type:'line',
+    data:{ labels, datasets:[
+      {label:'Success %', data:rateData.map(r=>r.sr), borderColor:'#2ecf8a', backgroundColor:'rgba(46,207,138,0.08)', tension:0.35, pointRadius:0, borderWidth:2},
+      {label:'Fail %',    data:rateData.map(r=>r.fr), borderColor:'#ffb648', backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2},
+      {label:'NSFW %',    data:rateData.map(r=>r.nr), borderColor:'#ff5b6b', backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true, max:100, ticks:{...yAxis.ticks, callback:v=>v+'%'}} }, interaction:{mode:'index', intersect:false} }
+  });
+
+  const actionTotals = ACTIONS.map(a => ({name:a, val:sum(adata.map(r=>r[a]||0))}));
+  const totalAct = sum(actionTotals.map(a => a.val));
+  makeChart('ovDonut', {
+    type:'doughnut',
+    data:{ labels:actionTotals.map(a=>a.name), datasets:[{ data:actionTotals.map(a=>a.val), backgroundColor:actionTotals.map(a=>ACTION_COLORS[a.name]), borderColor:'#0b0d12', borderWidth:2 }] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%', plugins:{legend:{display:false}, tooltip:TIP} }
+  });
+  document.getElementById('ovDonutLegend').innerHTML = actionTotals.map(a => `<div class="legend-item"><span class="dot" style="background:${ACTION_COLORS[a.name]}"></span>${a.name} <span style="color:var(--text-mute)">${totalAct>0?(a.val/totalAct*100).toFixed(1):0}%</span></div>`).join('');
+
+  makeChart('ovUsers', {
+    type:'line',
+    data:{ labels, datasets:[
+      { type:'bar', label:'Total attempts', data:data.map(r=>r.s+r.f+r.n), backgroundColor:'rgba(79,140,255,0.4)', borderColor:'rgba(79,140,255,0.8)', borderWidth:1, yAxisID:'y', order:2 },
+      { type:'line', label:'Daily users', data:data.map(r=>r.u), borderColor:'#7c5cff', backgroundColor:'#7c5cff', tension:0.35, pointRadius:0, borderWidth:2.5, yAxisID:'y2', order:1 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top', align:'end', labels:{color:'#9aa3b2', boxWidth:10, boxHeight:10, font:{size:11}}}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true, position:'left', title:{display:true, text:'Attempts', color:'#5c6473', font:{size:10}}}, y2:{...yAxis, beginAtZero:true, position:'right', grid:{display:false}, title:{display:true, text:'Users', color:'#5c6473', font:{size:10}}} }, interaction:{mode:'index', intersect:false} }
+  });
+}
+
+/* ───── PAGE 2: QUALITY ───── */
+function renderQuality() {
+  const data = getDailyRange();
+  const labels = data.map(r => sd(r.d));
+  const totSucc=sum(data.map(r=>r.s)), totFail=sum(data.map(r=>r.f)), totNsfw=sum(data.map(r=>r.n));
+  const total = totSucc + totFail + totNsfw;
+
+  document.getElementById('qKpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Total attempts</div><div class="kpi-val">${fmt(total)}</div><div class="kpi-trend">${data.length} days</div></div>
+    <div class="kpi"><div class="kpi-label">Success</div><div class="kpi-val good">${fmt(totSucc)}</div><div class="kpi-trend">${fmtPct(total>0?totSucc/total*100:0, 2)}</div></div>
+    <div class="kpi"><div class="kpi-label">Fail</div><div class="kpi-val warn">${fmt(totFail)}</div><div class="kpi-trend">${fmtPct(total>0?totFail/total*100:0, 2)}</div></div>
+    <div class="kpi"><div class="kpi-label">NSFW</div><div class="kpi-val bad">${fmt(totNsfw)}</div><div class="kpi-trend">${fmtPct(total>0?totNsfw/total*100:0, 2)}</div></div>
+    <div class="kpi"><div class="kpi-label">Avg success rate</div><div class="kpi-val">${fmtPct(total>0?totSucc/total*100:0, 1)}</div><div class="kpi-trend">window avg</div></div>
+  `;
+
+  const isPct = state.qStackMode === 'pct';
+  const dsets = isPct ? data.map(r => { const t=r.s+r.f+r.n; return t>0?{sr:r.s/t*100, fr:r.f/t*100, nr:r.n/t*100}:{sr:0, fr:0, nr:0}; }) : null;
+  makeChart('qStacked', {
+    type:'bar',
+    data:{ labels, datasets:[
+      {label:'Success', data:isPct?dsets.map(d=>d.sr):data.map(r=>r.s), backgroundColor:'#2ecf8a'},
+      {label:'Fail',    data:isPct?dsets.map(d=>d.fr):data.map(r=>r.f), backgroundColor:'#ffb648'},
+      {label:'NSFW',    data:isPct?dsets.map(d=>d.nr):data.map(r=>r.n), backgroundColor:'#ff5b6b'}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top', align:'end', labels:{color:'#9aa3b2', boxWidth:10, boxHeight:10}}, tooltip:TIP}, scales:{ x:{...xAxis, stacked:true}, y:{...yAxis, stacked:true, beginAtZero:true, max:isPct?100:undefined, ticks:{...yAxis.ticks, callback:v=>isPct?v+'%':v}} }, interaction:{mode:'index', intersect:false} }
+  });
+
+  const rateData = data.map(r => { const t=r.s+r.f+r.n; return {sr:t>0?r.s/t*100:0, fr:t>0?r.f/t*100:0, nr:t>0?r.n/t*100:0}; });
+  makeChart('qLines', {
+    type:'line',
+    data:{ labels, datasets:[
+      {label:'Success %', data:rateData.map(r=>r.sr), borderColor:'#2ecf8a', backgroundColor:'rgba(46,207,138,0.1)', fill:'origin', tension:0.35, pointRadius:0, borderWidth:2},
+      {label:'Fail %',    data:rateData.map(r=>r.fr), borderColor:'#ffb648', backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2},
+      {label:'NSFW %',    data:rateData.map(r=>r.nr), borderColor:'#ff5b6b', backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top', align:'end', labels:{color:'#9aa3b2', boxWidth:10, boxHeight:10}}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true, max:100, ticks:{...yAxis.ticks, callback:v=>v+'%'}} }, interaction:{mode:'index', intersect:false} }
+  });
+
+  const sorted = [...data].sort((a,b) => b.d.localeCompare(a.d));
+  let anomalies = 0;
+  document.querySelector('#qTable tbody').innerHTML = sorted.map(r => {
+    const t=r.s+r.f+r.n;
+    const sr=t>0?r.s/t*100:0, fr=t>0?r.f/t*100:0, nr=t>0?r.n/t*100:0;
+    if (nr>5 || fr>15) anomalies++;
+    const srCls = sr>=90?'good':(sr>=80?'warn':'bad');
+    const frCls = fr<=5?'':(fr<=10?'warn':'bad');
+    const nrCls = nr<=2?'':(nr<=5?'warn':'bad');
+    return `<tr><td class="muted">${r.d}</td><td class="num">${fmt(r.s)}</td><td class="num">${fmt(r.f)}</td><td class="num">${fmt(r.n)}</td><td class="num">${fmt(t)}</td><td class="num ${srCls}">${sr.toFixed(2)}%</td><td class="num ${frCls}">${fr.toFixed(2)}%</td><td class="num ${nrCls}">${nr.toFixed(2)}%</td></tr>`;
+  }).join('');
+  document.getElementById('qAnomalyCount').textContent = `${anomalies} anomal${anomalies===1?'y':'ies'}`;
+
+  makeChart('qPie', {
+    type:'pie',
+    data:{ labels:['Fail (technical)', 'NSFW blocked'], datasets:[{ data:[totFail, totNsfw], backgroundColor:['#ffb648','#ff5b6b'], borderColor:'#0b0d12', borderWidth:2 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:TIP} }
+  });
+  const failTotal = totFail + totNsfw;
+  document.getElementById('qPieLegend').innerHTML = `
+    <div class="legend-item"><span class="dot" style="background:#ffb648"></span>Fail ${fmt(totFail)} <span style="color:var(--text-mute)">${failTotal>0?(totFail/failTotal*100).toFixed(1):0}%</span></div>
+    <div class="legend-item"><span class="dot" style="background:#ff5b6b"></span>NSFW ${fmt(totNsfw)} <span style="color:var(--text-mute)">${failTotal>0?(totNsfw/failTotal*100).toFixed(1):0}%</span></div>
+  `;
+}
+
+/* ───── PAGE 3: ACTIONS ───── */
+function heatColor(v, max) {
+  if (v === 0) return 'rgba(35,41,56,0.4)';
+  const t = Math.min(v / max, 1);
+  if (t > 0.5) {
+    const t2 = (t - 0.5) * 2;
+    return `rgb(${Math.round(79 + (124-79)*t2)},${Math.round(140 + (92-140)*t2)},255)`;
+  }
+  return `rgb(${Math.round(17 + (79-17)*t)},${Math.round(20 + (140-20)*t)},${Math.round(27 + (255-27)*t)})`;
+}
+function textOn(v, max) { return v / max > 0.4 ? '#ffffff' : 'rgba(230,233,239,0.9)'; }
+
+function renderActions() {
+  const adata = getActionRange();
+  const labels = adata.map(r => sd(r.d));
+  const totals = {};
+  ACTIONS.forEach(a => totals[a] = sum(adata.map(r => r[a]||0)));
+  const grandTotal = sum(Object.values(totals));
+  const drange = getDailyRange();
+  const totProc = sum(drange.map(r => r.p));
+
+  document.getElementById('aKpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Total actions</div><div class="kpi-val">${fmt(grandTotal)}</div><div class="kpi-trend">${adata.length} days</div></div>
+    <div class="kpi"><div class="kpi-label">Save share</div><div class="kpi-val">${fmtPct(grandTotal>0?totals.save/grandTotal*100:0, 1)}</div><div class="kpi-trend">${fmt(totals.save)}</div></div>
+    <div class="kpi"><div class="kpi-label">Coloring share</div><div class="kpi-val">${fmtPct(grandTotal>0?totals.coloring/grandTotal*100:0, 1)}</div><div class="kpi-trend">${fmt(totals.coloring)}</div></div>
+    <div class="kpi"><div class="kpi-label">Love it</div><div class="kpi-val good">${fmt(totals.love_it)}</div><div class="kpi-trend">${fmtPct(grandTotal>0?totals.love_it/grandTotal*100:0, 2)}</div></div>
+    <div class="kpi"><div class="kpi-label">Not really</div><div class="kpi-val bad">${fmt(totals.not_really)}</div><div class="kpi-trend">${fmtPct(grandTotal>0?totals.not_really/grandTotal*100:0, 2)}</div></div>
+  `;
+
+  makeChart('aDonut', {
+    type:'doughnut',
+    data:{ labels:ACTIONS, datasets:[{ data:ACTIONS.map(a=>totals[a]), backgroundColor:ACTIONS.map(a=>ACTION_COLORS[a]), borderColor:'#0b0d12', borderWidth:2, hoverOffset:6 }] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'58%', plugins:{legend:{display:false}, tooltip:TIP} }
+  });
+  document.getElementById('aDonutLegend').innerHTML = ACTIONS.map(a => `<div class="legend-item"><span class="dot" style="background:${ACTION_COLORS[a]}"></span>${a} <span style="color:var(--text-mute)">${grandTotal>0?(totals[a]/grandTotal*100).toFixed(1):0}%</span></div>`).join('');
+
+  makeChart('aArea', {
+    type:'line',
+    data:{ labels, datasets:ACTIONS.map(a => ({
+      label:a, data:adata.map(r=>r[a]||0),
+      borderColor:ACTION_COLORS[a], backgroundColor:ACTION_COLORS[a]+'bb',
+      fill:true, tension:0.3, pointRadius:0, borderWidth:1
+    }))},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top', align:'end', labels:{color:'#9aa3b2', boxWidth:8, boxHeight:8, font:{size:10}}}, tooltip:TIP}, scales:{ x:{...xAxis, stacked:true}, y:{...yAxis, stacked:true, beginAtZero:true} }, interaction:{mode:'index', intersect:false} }
+  });
+
+  const heat = D.styleAction;
+  let html = '<div class="heat-h first">Style</div>';
+  ACTIONS.forEach(a => html += `<div class="heat-h">${a}</div>`);
+  heat.forEach(row => {
+    const total = sum(ACTIONS.map(a => row[a]||0));
+    html += `<div class="heat-l">${row.s}</div>`;
+    ACTIONS.forEach(a => {
+      const v = row[a]||0;
+      if (state.aHeatMode === 'pct') {
+        const p = total>0?v/total*100:0;
+        html += `<div class="heat-c" style="background:${heatColor(p,70)};color:${textOn(p,70)}" title="${row.s} · ${a}: ${p.toFixed(1)}% (${fmt(v)})">${p>=1?p.toFixed(0)+'%':''}</div>`;
+      } else {
+        const max = Math.max(...heat.map(r => r[a]||0));
+        const intensity = max>0?v/max*100:0;
+        html += `<div class="heat-c" style="background:${heatColor(intensity,100)};color:${textOn(intensity,100)}" title="${row.s} · ${a}: ${fmt(v)}">${v>=1?fmt(v):''}</div>`;
+      }
+    });
+  });
+  document.getElementById('aHeat').innerHTML = html;
+
+  const sortedActs = ACTIONS.map(a => ({name:a, val:totals[a], pct:grandTotal>0?totals[a]/grandTotal*100:0})).sort((a,b)=>b.val-a.val);
+  document.querySelector('#aTable tbody').innerHTML = sortedActs.map(a => `
+    <tr><td><span class="dot" style="background:${ACTION_COLORS[a.name]}"></span>${a.name}</td><td class="num">${fmt(a.val)}</td><td class="num">${fmtPct(a.pct, 2)}</td><td class="num muted">${totProc>0?(a.val/totProc*100).toFixed(1)+'%':'—'}</td></tr>
+  `).join('');
+
+  makeChart('aSignal', {
+    type:'line',
+    data:{ labels, datasets:[
+      {label:'Positive (save+love+share)', data:adata.map(r=>(r.save||0)+(r.love_it||0)+(r.share||0)), borderColor:'#2ecf8a', backgroundColor:'rgba(46,207,138,0.1)', tension:0.35, pointRadius:0, borderWidth:2, fill:true},
+      {label:'Negative (not_really)', data:adata.map(r=>r.not_really||0), borderColor:'#ff5b6b', backgroundColor:'rgba(255,91,107,0.1)', tension:0.35, pointRadius:0, borderWidth:2, fill:true}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top', align:'end', labels:{color:'#9aa3b2', boxWidth:10, boxHeight:10}}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true} }, interaction:{mode:'index', intersect:false} }
+  });
+}
+
+/* ───── PAGE 4: GEN PER USER (cutoff) ───── */
+function renderUsage() {
+  const data = getUserGenRange();
+  const labels = data.map(r => sd(r.d));
+  const sums = {b1:0,b2:0,b3_5:0,b6_10:0,b11_20:0,b21:0,gu:0,g:0};
+  data.forEach(r => Object.keys(sums).forEach(k => sums[k] += r[k]));
+  const avg = sums.gu>0 ? sums.g/sums.gu : 0;
+  const powerGens = sum(data.flatMap(r => {
+    // gens from buckets 6-10, 11-20, 20+ — approximate avg in bucket
+    return [(r.b6_10||0)*8, (r.b11_20||0)*15, (r.b21||0)*30];
+  }));
+  const powerShare = sums.g>0 ? powerGens/sums.g*100 : 0;
+  const powerUsers = sums.b6_10 + sums.b11_20 + sums.b21;
+
+  document.getElementById('uKpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Gen-users (sum)</div><div class="kpi-val">${fmt(sums.gu)}</div><div class="kpi-trend">user-day records</div></div>
+    <div class="kpi"><div class="kpi-label">Total gens</div><div class="kpi-val">${fmt(sums.g)}</div><div class="kpi-trend">processing events</div></div>
+    <div class="kpi"><div class="kpi-label">Avg gens/user/day</div><div class="kpi-val">${avg.toFixed(2)}</div><div class="kpi-trend">window avg</div></div>
+    <div class="kpi"><div class="kpi-label">Power users (6+/day)</div><div class="kpi-val good">${fmt(powerUsers)}</div><div class="kpi-trend">${sums.gu>0?(powerUsers/sums.gu*100).toFixed(1):0}% of users</div></div>
+    <div class="kpi"><div class="kpi-label">Power share volume</div><div class="kpi-val">${fmtPct(powerShare, 1)}</div><div class="kpi-trend">est. of all gens</div></div>
+  `;
+
+  /* histogram */
+  const buckets = [
+    {label:'1', val:sums.b1},
+    {label:'2', val:sums.b2},
+    {label:'3–5', val:sums.b3_5},
+    {label:'6–10', val:sums.b6_10},
+    {label:'11–20', val:sums.b11_20},
+    {label:'20+', val:sums.b21, cls:'power'}
+  ];
+  const maxBucket = Math.max(...buckets.map(b => b.val), 1);
+  document.getElementById('uHist').innerHTML = buckets.map(b => `
+    <div class="hist-bar-wrap">
+      <span class="hist-val">${fmt(b.val)}</span>
+      <div class="hist-bar ${b.cls||''}" style="height:${(b.val/maxBucket*100).toFixed(1)}%"></div>
+    </div>
+  `).join('');
+  document.getElementById('uHistCounts').innerHTML = buckets.map(b => `<div class="hist-count">${fmt(b.val)}</div>`).join('');
+  document.getElementById('uHistLabels').innerHTML = buckets.map(b => `<div class="hist-label">${b.label} gen/day</div>`).join('');
+
+  /* combo: gen-users (left) + total gens (right) */
+  makeChart('uCombo', {
+    type:'line',
+    data:{ labels, datasets:[
+      { type:'bar', label:'Gen-users', data:data.map(r=>r.gu), backgroundColor:'rgba(79,140,255,0.4)', borderColor:'#4f8cff', borderWidth:1, yAxisID:'y', order:2 },
+      { type:'line', label:'Total gens', data:data.map(r=>r.g), borderColor:'#7c5cff', backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2.5, yAxisID:'y2', order:1 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top', align:'end', labels:{color:'#9aa3b2', boxWidth:10, boxHeight:10}}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true, position:'left', title:{display:true, text:'Users', color:'#5c6473', font:{size:10}}}, y2:{...yAxis, beginAtZero:true, position:'right', grid:{display:false}, title:{display:true, text:'Gens', color:'#5c6473', font:{size:10}}} }, interaction:{mode:'index', intersect:false} }
+  });
+
+  /* avg line */
+  makeChart('uAvg', {
+    type:'line',
+    data:{ labels, datasets:[{
+      label:'Avg gens/user', data:data.map(r=>r.gu>0?r.g/r.gu:0),
+      borderColor:'#2dd4bf', backgroundColor:'rgba(45,212,191,0.1)',
+      tension:0.35, pointRadius:0, borderWidth:2, fill:true
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true} } }
+  });
+
+  /* power-user share line */
+  makeChart('uPower', {
+    type:'line',
+    data:{ labels, datasets:[{
+      label:'Power user % (6+/day)',
+      data:data.map(r => r.gu>0 ? (r.b6_10+r.b11_20+r.b21)/r.gu*100 : 0),
+      borderColor:'#fb923c', backgroundColor:'rgba(251,146,60,0.1)',
+      tension:0.35, pointRadius:0, borderWidth:2, fill:true
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true, ticks:{...yAxis.ticks, callback:v=>v+'%'}} } }
+  });
+
+  /* table */
+  const sorted = [...data].sort((a,b) => b.d.localeCompare(a.d));
+  document.querySelector('#uTable tbody').innerHTML = sorted.map(r => {
+    const av = r.gu>0?r.g/r.gu:0;
+    return `<tr>
+      <td class="muted">${r.d}</td>
+      <td class="num">${fmt(r.gu)}</td>
+      <td class="num">${fmt(r.g)}</td>
+      <td class="num">${av.toFixed(2)}</td>
+      <td class="num">${fmt(r.b1)}</td>
+      <td class="num">${fmt(r.b2)}</td>
+      <td class="num">${fmt(r.b3_5)}</td>
+      <td class="num">${fmt(r.b6_10)}</td>
+      <td class="num">${fmt(r.b11_20)}</td>
+      <td class="num ${r.b21>0?'good':''}">${fmt(r.b21)}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ───── PAGE 5: STYLES ───── */
+function renderStyles() {
+  const sdRange = getStyleDailyRange();
+  /* aggregate by style in window */
+  const map = {};
+  sdRange.forEach(r => {
+    if (!map[r.s]) map[r.s] = {s:r.s, gens:0};
+    map[r.s].gens += r.g;
+  });
+
+  /* For full breadth check window vs full 90d */
+  const isFull = state.from <= D.minDate && state.to >= D.maxDate;
+  let styles;
+  if (isFull) {
+    styles = D.styles90d.map(s => ({s:s.s, g:s.g, u:s.u})).sort((a,b)=>b.g-a.g);
+  } else {
+    /* prorate users from 90d numbers based on gens ratio in window */
+    const totalRangeGens = sum(Object.values(map).map(x=>x.gens));
+    const total90Gens = sum(D.styles90d.map(s => s.g));
+    const ratio = total90Gens>0 ? totalRangeGens/total90Gens : 1;
+    styles = D.styles90d.map(s => ({s:s.s, g:Math.round(s.g*ratio), u:Math.max(1, Math.round(s.u*ratio))})).filter(s=>s.g>0).sort((a,b)=>b.g-a.g);
+  }
+
+  const totalGens = sum(styles.map(s => s.g));
+  const totalUsers = sum(styles.map(s => s.u));
+  const top1 = styles[0];
+  const top3Share = sum(styles.slice(0,3).map(s=>s.g)) / Math.max(totalGens, 1) * 100;
+
+  document.getElementById('sKpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Total styles</div><div class="kpi-val">${fmt(styles.length)}</div><div class="kpi-trend">${isFull?'90d full':'window estimate'}</div></div>
+    <div class="kpi"><div class="kpi-label">Total gens</div><div class="kpi-val">${fmt(totalGens)}</div><div class="kpi-trend">processing events</div></div>
+    <div class="kpi"><div class="kpi-label">#1 style</div><div class="kpi-val" style="font-size:16px">${top1?(top1.s.length>16?top1.s.slice(0,16)+'…':top1.s):'—'}</div><div class="kpi-trend">${top1?fmtPct(top1.g/totalGens*100,1):''}</div></div>
+    <div class="kpi"><div class="kpi-label">Top-3 concentration</div><div class="kpi-val ${top3Share>70?'warn':''}">${fmtPct(top3Share, 1)}</div><div class="kpi-trend">share of volume</div></div>
+    <div class="kpi"><div class="kpi-label">Avg gens/user</div><div class="kpi-val">${(totalGens/Math.max(totalUsers,1)).toFixed(2)}</div><div class="kpi-trend">all-style</div></div>
+  `;
+
+  const top15 = styles.slice(0, 15).reverse();
+  makeChart('sBar', {
+    type:'bar',
+    data:{ labels:top15.map(s=>s.s), datasets:[{
+      data:top15.map(s=>s.g),
+      backgroundColor:top15.map((_, i) => `rgba(79,140,255,${0.4 + 0.4 * i/Math.max(top15.length-1, 1)})`),
+      borderColor:'#4f8cff', borderWidth:1
+    }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:TIP}, scales:{ x:{...yAxis, beginAtZero:true}, y:{...xAxis, ticks:{...xAxis.ticks, autoSkip:false, font:{family:"'IBM Plex Sans', sans-serif", size:11}}} } }
+  });
+
+  const top12 = styles.slice(0, 12);
+  const othersGens = sum(styles.slice(12).map(s => s.g));
+  const pieLabels = top12.map(s=>s.s).concat(othersGens>0?['Others']:[]);
+  const pieData = top12.map(s=>s.g).concat(othersGens>0?[othersGens]:[]);
+  const pieColors = top12.map((_, i) => STYLE_COLORS[i % STYLE_COLORS.length]).concat(othersGens>0?['#5c6473']:[]);
+  makeChart('sPie', {
+    type:'pie',
+    data:{ labels:pieLabels, datasets:[{ data:pieData, backgroundColor:pieColors, borderColor:'#0b0d12', borderWidth:2, hoverOffset:6 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:TIP} }
+  });
+  document.getElementById('sPieLegend').innerHTML = pieLabels.map((l, i) => `<div class="legend-item"><span class="dot" style="background:${pieColors[i]}"></span>${l.length>18?l.slice(0,18)+'…':l} <span style="color:var(--text-mute)">${(pieData[i]/totalGens*100).toFixed(1)}%</span></div>`).join('');
+
+  const scatterData = styles.slice(0, 30).map(s => ({ x:s.u, y:s.u>0?s.g/s.u:0, r:Math.max(3, Math.min(20, Math.sqrt(s.g)/4)), label:s.s }));
+  makeChart('sScatter', {
+    type:'bubble',
+    data:{ datasets:[{ label:'Style', data:scatterData, backgroundColor:'rgba(124,92,255,0.5)', borderColor:'#7c5cff', borderWidth:1 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{...TIP, callbacks:{label:(ctx)=>`${ctx.raw.label}: ${ctx.raw.x} users · ${ctx.raw.y.toFixed(2)} gen/u`}}}, scales:{ x:{...xAxis, type:'logarithmic', title:{display:true, text:'Users (log)', color:'#5c6473', font:{size:10}}, ticks:{...xAxis.ticks, callback:v=>v}}, y:{...yAxis, beginAtZero:true, title:{display:true, text:'Gens / user', color:'#5c6473', font:{size:10}}} } }
+  });
+
+  const top5Names = ['Coloring Book', 'Detailed (Bold)', 'Simple - Bold', 'Caricature', 'Simple'];
+  const sd5 = sdRange;
+  const dates = [...new Set(sd5.map(r => r.d))].sort();
+  const styleSeries = top5Names.map((name, i) => ({
+    label:name,
+    data:dates.map(d => { const f = sd5.find(r => r.d===d && r.s===name); return f?f.g:0; }),
+    borderColor:STYLE_COLORS[i], backgroundColor:'transparent', tension:0.3, pointRadius:0, borderWidth:2
+  }));
+  makeChart('sTrend', {
+    type:'line',
+    data:{ labels:dates.map(sd), datasets:styleSeries },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top', align:'end', labels:{color:'#9aa3b2', boxWidth:10, boxHeight:10, font:{size:10}}}, tooltip:TIP}, scales:{ x:xAxis, y:{...yAxis, beginAtZero:true} }, interaction:{mode:'index', intersect:false} }
+  });
+
+  document.querySelector('#sTable tbody').innerHTML = styles.slice(0, 40).map((s, i) => {
+    const gpu = s.u>0?s.g/s.u:0;
+    const share = s.g/Math.max(totalGens, 1)*100;
+    return `<tr><td class="muted">${String(i+1).padStart(2,'0')}</td><td>${s.s}</td><td class="num">${fmt(s.g)}</td><td class="num">${fmt(s.u)}</td><td class="num ${gpu>=2?'good':''}">${gpu.toFixed(2)}</td><td class="num"><span class="mini-bar"><div style="width:${Math.min(share*2, 100)}%"></div></span>${share.toFixed(2)}%</td></tr>`;
+  }).join('');
+}
+
+function renderAll() {
+  updateRangeInfo();
+  if (state.page === 'overview') renderOverview();
+  if (state.page === 'quality') renderQuality();
+  if (state.page === 'actions') renderActions();
+  if (state.page === 'usage') renderUsage();
+  if (state.page === 'styles') renderStyles();
+}
+
+function init() {
+  initNav();
+  const max = parseDate(D.maxDate);
+  state.to = D.maxDate;
+  state.from = fmtDate(addDays(max, -29));
+  document.getElementById('dateFrom').value = state.from;
+  document.getElementById('dateTo').value = state.to;
+  renderAll();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+</script>
+</body>
+</html>
